@@ -73,7 +73,7 @@ describe("a warning", () => {
       expect(text.length).toBeLessThanOrEqual(MOST_CHARACTERS);
       const first = line(text, "RED")!;
       expect(first).toMatch(/“Headline 33\. Text 33\. (?:More of it\. ){25}Journeys take longer\.” Areas: Pirkanmaa\.$/);
-      expect(text).toMatch(/\n(?:Only its headline: “Headline \d+”|NOT ALL: \d+ more aren't told here\. Look at https:\/\/en\.ilmatieteenlaitos\.fi\/warnings\.)\n/);
+      expect(text).toMatch(/\n(?:Only its headline: YELLOW, “Headline \d+”|NOT ALL: \d+ more aren't told here, the worst of them yellow\. Look at https:\/\/en\.ilmatieteenlaitos\.fi\/warnings\.)\n/);
       const headlines = lines(text, "Only its headline").length;
       const whole = lines(text, "YELLOW").length + 1;
       const left = Number(/NOT ALL: (\d+) more/.exec(text)?.[1] ?? 0);
@@ -173,6 +173,27 @@ describe("no warning", () => {
       expect([await short(0), await short(minutes - 0.01), await short(minutes)], from).toEqual([1, 1, 2]);
     }
   });
+  test("a short list that has nothing but isn't clearly empty couldn't be read, also the next time, whatever the long one says", async () => {
+    for (const odd of ["<guid>urn:oid:2.49.0.1.246.0.0.2027.1</guid>", "<title>Red wind warning</title>", "&lt;item&gt;&lt;title&gt;Red wind warning&lt;/title&gt;&lt;/item&gt;", "<warning>Red wind warning</warning>", "<entry><id>1</id></entry>", "Red wind warning"]) {
+      const { answers, hosts, clock } = await program(NOW);
+      hosts.instead = (h) => (nameOf(h) === "warnings short" ? { body: String(hosts.usual(h).body).replace("</channel>", `${odd}</channel>`) } : undefined);
+      for (const minutes of [0, 1, 6]) {
+        clock.at = AT + minutes * MINUTE;
+        for (const text of [await answers.warnings(TAMPERE), await answers.warnings({}), await answers.forecast(TAMPERE)]) {
+          expect(text, odd).toMatch(/^WARNINGS COULDN'T BE READ/);
+          expect(text).not.toContain("No FMI warning");
+        }
+      }
+      // When it's understood again, none is none
+      hosts.instead = () => undefined;
+      clock.at = AT + HOUR;
+      expect(await answers.warnings(TAMPERE)).toMatch(/^No FMI warning for Tampere/);
+      // And then a short one that doesn't come says nothing against the long one
+      failing(hosts, /^warnings short/, { status: 404 });
+      clock.at = AT + 2 * HOUR;
+      expect(await answers.warnings(TAMPERE)).toMatch(/^No FMI warning for Tampere, by FMI's list of 10:00/);
+    }
+  });
   test("without the short list, the long one alone tells them, and that it's empty", async () => {
     const { answers, hosts, clock } = await program(NOW);
     failing(hosts, /^warnings short/, { status: 404 });
@@ -198,18 +219,24 @@ describe("no warning", () => {
     many.clock.at += 2 * HOUR;
     for (const text of [await many.answers.warnings({}), await many.answers.warnings(TAMPERE)]) {
       expect(text.split("\n")[1]).toMatch(/^NOT THE NEWEST list of warnings/);
-      expect(text).toMatch(/\nNOT ALL: \d+ more aren't told here[^]+\nFMI warns up to 5 days ahead\. Source: /);
+      expect(text).toMatch(/\nNOT ALL: \d+ more aren't told here, the worst of them yellow\. [^]+\nFMI warns up to 5 days ahead\. Source: /);
       expect(text).not.toContain("this answer was too long");
       expect(text.length).toBeLessThanOrEqual(MOST_CHARACTERS);
     }
     clock.at += HOUR;
     expect(await answers.warnings(TAMPERE)).toMatch(/^WARNINGS COULDN'T BE READ/);
   });
+  test("the worst one is told also when its headline is longer than the room for all of them", async () => {
+    const { answers, hosts } = await program(NOW);
+    const headline = `Red one ${"and more of it ".repeat(90)}`.trim();
+    hosts.warnings = [warning(), warning({ color: "red", headlines: ["f", "s", headline] })];
+    expect(await answers.forecast({ ...TAMPERE, day: "tomorrow" })).toContain(`\nOnly its headline: RED, “${headline}”\nNOT ALL: 1 more aren't told here, the worst of them yellow. Look at `);
+  });
 });
 
 describe("a town by the sea", () => {
   const sea = (more: Partial<FakeWarning> = {}) => warning({ isAtSea: true, color: "orange", headlines: ["Oranssi tuulivaroitus merelle: Suomenlahden itäosa", "s", "Orange wind warning for sea area: Eastern Gulf of Finland, Tue 6.00 - 18.00"], areas: [{ names: ["Suomenlahden itäosa", "Östra Finska viken", "Eastern Gulf of Finland"], polygon: around({ latitude: 60, longitude: 26.9 }, 0.3) }], ...more });
-  const NEAR = "At sea or on a big lake within 30 km there is 1 warning: “Orange wind warning for sea area: Eastern Gulf of Finland, Tue 6.00 - 18.00”. Ask for “Eastern Gulf of Finland” for the whole.";
+  const NEAR = "At sea or on a big lake within about 30 km there is 1 warning: ORANGE, “Orange wind warning for sea area: Eastern Gulf of Finland, Tue 6.00 - 18.00”. Ask for “Eastern Gulf of Finland” for the whole.";
   test("hears of a warning for the sea close by, and one inland doesn't", async () => {
     const { answers, hosts } = await program(NOW);
     hosts.warnings = [sea()];
@@ -221,7 +248,7 @@ describe("a town by the sea", () => {
     expect(inland).toContain("Elsewhere in Finland and at sea: 1 more, among them “Orange wind");
     const two = await program(NOW);
     two.hosts.warnings = [sea(), sea({ headlines: ["f", "s", "Another one"] })];
-    expect(await two.answers.warnings({ place: "Kotka" })).toContain("there are 2 warnings: “Orange wind warning for sea area: Eastern Gulf of Finland, Tue 6.00 - 18.00”; “Another one”. Ask");
+    expect(await two.answers.warnings({ place: "Kotka" })).toContain("there are 2 warnings, the worst first: ORANGE, “Orange wind warning for sea area: Eastern Gulf of Finland, Tue 6.00 - 18.00”; ORANGE, “Another one”. Ask");
     // And the name that's told is one that can be asked for
     expect(await program(NOW).then((again) => ((again.hosts.warnings = [sea()]), again.answers.warnings({ place: "Eastern Gulf of Finland" })))).toMatch(/^1 warning for Eastern Gulf of Finland /);
   });
@@ -235,10 +262,89 @@ describe("a town by the sea", () => {
     other.hosts.warnings = hosts.warnings;
     expect((await other.answers.forecast({ place: "Kotka" })).split("\n").slice(0, 3)).toEqual([expect.stringMatching(/^WARNING for Kotka by /), expect.stringMatching(/^YELLOW, /), NEAR]);
   });
-  test("with too many for their headlines hears which waters", async () => {
+  test("with six of them, one red, always hears the red one with its colour and headline, first, and the worst colour of what's left out", async () => {
     const { answers, hosts } = await program(NOW);
-    hosts.warnings = Array.from({ length: 12 }, (_, i) => sea({ headlines: ["f", "s", `Headline ${i} of a warning that's not a short one at all`] }));
-    expect(await answers.warnings({ place: "Kotka" })).toContain("\nAt sea or on a big lake within 30 km there are 12 warnings: for Eastern Gulf of Finland. Ask for “Eastern Gulf of Finland” for the whole.\n");
+    const off = { areas: [{ names: ["Suomenlahden itäosa", "Östra Finska viken", "Eastern Gulf of Finland"] as [string, string, string], polygon: around({ latitude: 60, longitude: 25.7 }, 0.2) }] };
+    const long = (i: number) => `Warning number ${i} for sea area: Western Gulf of Finland and Eastern part of Northern Baltic, Tue 6.00 - Wed 18.00`;
+    hosts.warnings = Array.from({ length: 6 }, (_, i) => sea({ ...off, color: i === 4 ? "red" : i === 5 ? "orange" : "yellow", headlines: ["f", "s", long(i)] }));
+    const first = `At sea or on a big lake within about 30 km there are 6 warnings, the worst first: RED, “${long(4)}”; ORANGE, “${long(5)}”; YELLOW, “${long(0)}”`;
+    const ask = ". Ask for “Eastern Gulf of Finland” for the whole.";
+    expect((await answers.forecast({ place: "Porvoo" })).split("\n").slice(0, 2)).toEqual(["No FMI warning for Porvoo itself, by FMI's list of 08:00.", `${first}; YELLOW, “${long(1)}”; NOT ALL: 2 more, the worst of them yellow${ask}`]);
+    expect(await answers.warnings({ place: "Porvoo" })).toContain(`\n${first}; YELLOW, “${long(1)}”; YELLOW, “${long(2)}”; YELLOW, “${long(3)}”${ask}\n`);
+    // Whatever else is cut: with as much as there can be for the town itself, and a headline that's longer than its room
+    const huge = await program(NOW);
+    const headline = `Red one ${"and more of it ".repeat(45)}`.trim();
+    huge.hosts.warnings = [...Array.from({ length: 40 }, (_, i) => warning({ headlines: ["f", "s", `Land ${i}`], texts: ["f", "s", "More of it. ".repeat(60)], areas: [{ names: ["Porvoo", "Borgå", "Porvoo"], code: "638", polygon: around({ latitude: 60.4, longitude: 25.7 }, 0.1) }] })), sea(off), sea({ ...off, color: "purple", headlines: ["f", "s", "Odd one"] }), sea({ ...off, color: "red", headlines: ["f", "s", headline] })];
+    for (const text of [await huge.answers.forecast({ place: "Porvoo" }), await huge.answers.warnings({ place: "Porvoo" }), await huge.answers.forecast({ place: "Porvoo", day: "tomorrow" })]) {
+      expect(text).toContain("there are 3 warnings, the worst first: PURPLE, “Odd one”; ");
+      expect(text).toMatch(/“Odd one”; (?:RED, “Red one [^”]+”|NOT ALL: 2 more, the worst of them red)/);
+      expect(text.length).toBeLessThanOrEqual(MOST_CHARACTERS);
+      expect(text).toContain("Source: ");
+    }
+    huge.hosts.warnings = [sea(off), sea({ ...off, color: "red", headlines: ["f", "s", headline] })];
+    huge.hosts.update++;
+    huge.clock.at += 6 * MINUTE;
+    expect(await huge.answers.forecast({ place: "Porvoo" })).toContain(`the worst first: RED, “${headline}”; NOT ALL: 1 more, the worst of them orange. Ask`);
+  });
+  // As FMI's list had them on 27 December 2026, and one that nobody has seen
+  const WATERS: [string, string, string, string?][] = [["Saimaan eteläosa", "Södra Saimen", "Southern Lake Saimaa"], ["Suomenlahden itäosa", "Östra Finska viken", "Eastern Gulf of Finland", "B5E"], ["Saaristomeri", "Skärgårdshavet", "Sea of Archipelago", "B4E"], ["Pohjois-Itämeren länsiosa", "Norra Östersjön västra delen", "Western part of Northern Baltic", "B7W"], ["Suomenlahden länsiosa", "Västra Finska viken", "Western Gulf of Finland", "B5W"], ["Pohjois-Itämeren itäosa", "Norra Östersjön östra delen", "Eastern part of Northern Baltic", "B7E"], ["Ahvenanmeri", "Ålands hav", "Sea of Åland", "B4W"], ["Selkämeren eteläosa", "Södra Bottenhavet", "Southern Sea of Bothnia", "B3S"], ["Perämeren pohjoisosa", "Norra Bottenviken", "Northern Bay of Bothnia", "B1N"], ["Selkämeren pohjoisosa", "Norra Bottenhavet", "Northern Sea of Bothnia", "B3N"], ["Keksitty järvi", "Påhittade sjön", "Invented Lake"]];
+  const water = ([fi, sv, en, code]: (typeof WATERS)[number], headline = `For ${en}`) => sea({ headlines: [headline, headline, headline], areas: [{ names: [fi, sv, en], ...(code && { code }), polygon: around({ latitude: 60, longitude: 26.9 }, 0.3) }] });
+  test.each(WATERS)("%s, %s and %s can be asked for by name, and FMI isn't asked where that is", async (...names) => {
+    const { answers, hosts } = await program(NOW);
+    hosts.warnings = [water(names as never), water(["Muu", "Annat", "Other"])];
+    for (const language of ["fi", "sv", "en"] as const) {
+      const near = line(await answers.warnings({ place: "Kotka", language }), "At sea")!;
+      const asked = [...near.matchAll(/(?:Ask|and) for “([^”]+)”/g)].map((m) => m[1]!);
+      expect(asked).toHaveLength(2);
+      const told = await Promise.all(asked.map((place) => answers.warnings({ place, language })));
+      for (const { headlines } of hosts.warnings) expect(told.join("\n")).toContain(`\nORANGE, from Tue 12 Jan 06:00 to Tue 12 Jan 18:00: “${headlines[0]}.`);
+    }
+    for (const place of names.slice(0, 3)) expect(await answers.warnings({ place: `${place!.toUpperCase()}, Finland` })).toContain(`“For ${names[2]}.`);
+    expect(hosts.asked.filter((name) => /^(?:place|edited)/.test(name))).toEqual([]);
+  });
+  test("is told every name that's needed, as few as will do, and when they're too many to ask without a place", async () => {
+    const near = async (...all: FakeWarning[]) => {
+      const { answers, hosts } = await program(NOW);
+      hosts.warnings = all;
+      return [/ (Ask .*)$/.exec(line(await answers.warnings({ place: "Kotka" }), "At sea")!)?.[1], answers] as const;
+    };
+    const [a, b, c, d] = WATERS as [never, never, never, never];
+    const both = { ...water(a), areas: [...water(b).areas, ...water(a).areas] };
+    expect((await near(water(a), water(b)))[0]).toBe("Ask for “Southern Lake Saimaa”, and for “Eastern Gulf of Finland” for the whole.");
+    expect((await near(both, water(a)))[0]).toBe("Ask for “Southern Lake Saimaa” for the whole.");
+    expect((await near(water(a), water(b), water(c)))[0]).toContain("“Sea of Archipelago” for the whole.");
+    const [ask, answers] = await near(water(a), water(b), water(c), water(d));
+    expect(ask).toBe("Ask without a place for all of them.");
+    for (const [, , en] of WATERS.slice(0, 4)) expect(await answers.warnings({})).toContain(`“For ${en}.`);
+    // One that this server doesn't take as a place
+    expect((await near(water(["f", "s", "x".repeat(61)])))[0]).toBe("Ask without a place for all of them.");
+    expect((await near(water(["f", "s", "Coordinates, not both; 1"])))[0]).toBe("Ask without a place for all of them.");
+  });
+  test("a lake that's named only in a warning isn't one to have a forecast of, and without the list no name is sent to FMI", async () => {
+    const { answers, hosts } = await program(NOW);
+    await expect(answers.forecast({ place: "Southern Lake Saimaa" })).rejects.toThrow(/^Southern Lake Saimaa is too large for one answer/);
+    // Also when there's no warning for it
+    for (const place of ["Saimaan eteläosa", "Saimaan eteläosassa", "Södra Saimen", "Southern Lake Saimaa"]) expect(await answers.warnings({ place })).toMatch(/^No FMI warning for Southern Lake Saimaa, by /);
+    expect(hosts.asked.filter((name) => name.startsWith("place"))).toEqual([]);
+    const other = await program(NOW);
+    failing(other.hosts, /^warnings/);
+    expect(await other.answers.warnings({ place: "Invented Lake" })).toMatch(/^WARNINGS COULDN'T BE READ/);
+    expect(other.hosts.asked.filter((name) => name.startsWith("place"))).toEqual([]);
+  });
+});
+
+describe("a warning whose area has one name, and another code or outline", () => {
+  test.each<[string, FakeWarning["areas"][number], string[]]>([
+    ["region by code", { names: ["Pirkanmaa", "Birkaland", "Pirkanmaa"], code: "FI-14", polygon: around({ latitude: 69.9, longitude: 27 }, 0.1) }, ["Tampere", "Pirkanmaa", "Oulu", "Pohjois-Pohjanmaa", "Utsjoki"]],
+    ["municipality by code", { names: ["Tampere", "Tammerfors", "Tampere"], code: "564", polygon: around({ latitude: 69.9, longitude: 27 }, 0.1) }, ["Tampere", "Pirkanmaa", "Oulu", "Pohjois-Pohjanmaa", "Utsjoki"]],
+    ["no code", { names: ["Tampere", "Tammerfors", "Tampere"], polygon: around({ latitude: 65, longitude: 25.5 }, 0.2) }, ["Tampere", "Pirkanmaa", "Oulu", "Pohjois-Pohjanmaa"]],
+    ["sea by code", { names: ["Suomenlahden itäosa", "Östra Finska viken", "Eastern Gulf of Finland"], code: "B5W", polygon: around({ latitude: 65.2, longitude: 24.2 }, 0.1) }, ["Eastern Gulf of Finland", "Western Gulf of Finland", "Northern Bay of Bothnia"]],
+  ])("is told for both: %s", async (_, area, places) => {
+    const { answers, hosts } = await program(NOW);
+    hosts.warnings = [warning({ areas: [area] })];
+    for (const place of places) expect(await answers.warnings({ place }), place).toMatch(/^1 warning for /);
+    expect(await answers.warnings({ place: "Vaasa" })).toMatch(/^No FMI warning for Vaasa/);
+    expect(await answers.warnings({ place: "Southern Sea of Bothnia" })).toMatch(/^No FMI warning/);
   });
 });
 
@@ -392,12 +498,15 @@ describe("the models", () => {
     ["dry against 1 mm", -4, 0, -4, 1.1, "-|1.1 mm"],
     ["1 mm against dry", -4, 1.1, -4, 0, "-|no rain"],
     ["dry against less than 1 mm", -4, 0, -4, 0.9, undefined],
-    ["1 mm against 5", -4, 1, -4, 5, undefined],
+    ["2.7 mm against 7.2, more than twice as much", -4, 2.7, -4, 7.2, "-|7.2 mm"],
+    ["7.2 mm against 2.7", -4, 7.2, -4, 2.7, "-|2.7 mm"],
+    ["twice as much, but by less than 3 mm", -4, 2.4, -4, 5.2, undefined],
+    ["3 mm more, but less than twice as much", -4, 5, -4, 8.5, undefined],
     ["1 mm against 6", -4, 1, -4, 6, "-|6 mm"],
     ["frost against none", -0.6, 0, 0.6, 0, "1 °C|-"],
     ["frost against none, by a degree or less", -0.4, 0, 0.5, 0, undefined],
-    ["both under 0, by 3 degrees", -5, 0, -2, 0, undefined],
-    ["both under 0, by 4 degrees", -6, 0, -2, 0, "-2 °C|-"],
+    ["both under 0, by less than 3 degrees", -4.9, 0, -2, 0, undefined],
+    ["both under 0, by 3 degrees", -5, 0, -2, 0, "-2 °C|-"],
   ])("%s", async (_, own, ownRain, other, otherRain, difference) => {
     const rain = (at: number, mm: number) => (at === sun + 5 * HOUR ? mm : 0);
     const text = await said((hosts) => {
