@@ -1,0 +1,45 @@
+/** What every page needs: the person's language, its words, and who's asking. */
+import packageJson from "../../package.json" with { type: "json" };
+import { network } from "./address.ts";
+import { ask, languageOf, page, type Language, type PageOptions } from "./html.ts";
+import type { Env } from "./env.ts";
+import { hash } from "./keys.ts";
+import { type Words, WORDS } from "./words.ts";
+
+export interface View {
+  env: Env;
+  language: Language;
+  w: Words;
+  show(options: Omit<PageOptions, "language">): Response;
+}
+
+export function view(request: Request, env: Env): View {
+  const language = languageOf(request.headers.get("Accept-Language"));
+  return { env, language, w: WORDS[language], show: (options) => page({ language, ...options }) };
+}
+
+export const list = (items: string[]): string => `<ol>${items.map((i) => `<li>${i}</li>`).join("")}</ol>`;
+export const quietLink = (href: string, text: string): string => `<a class="quiet" href="${href}">${text}</a>`;
+export const goLink = (href: string, text: string): string => `<a class="go" href="${href}">${text}</a>`;
+export const whoMade = ({ w }: View): string => ask(w.whoMade, w.unofficial(packageJson.version));
+
+/** Who's asking, for the limits: a hash of the address. */
+export function addressOf(request: Request): string {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "";
+  return hash(network(ip)).toString("base64url").slice(0, 22);
+}
+
+const COOKIE_AGE = 900;
+/** Only for this server, only with HTTPS, not for scripts, and not sent along by other sites. */
+export const cookie = (name: string, value: string, seconds = COOKIE_AGE): string => `__Host-${name}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${seconds}`;
+export const readCookie = (request: Request, name: string): string =>
+  (request.headers.get("Cookie") ?? "")
+    .split(/; */)
+    .find((c) => c.startsWith(`__Host-${name}=`))
+    ?.slice(name.length + 8) ?? "";
+
+/** Whether a form comes from a page of this server. Browsers say it on every form; without it, only their own word for it counts. */
+export function ours(request: Request): boolean {
+  const from = request.headers.get("Origin");
+  return from === null ? request.headers.get("Sec-Fetch-Site") === "same-origin" : from === new URL(request.url).origin;
+}
