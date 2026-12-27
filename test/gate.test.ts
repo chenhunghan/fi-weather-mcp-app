@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
+import about from "../public.json" with { type: "json" };
 import { Answers } from "../src/answers.ts";
 import { type Alone, AWAY, Gate, type Host, HOST_IDS, HOSTS, oneQuestion, PATIENCE, queues, type Read, STILL_AWAY, utf8 } from "../src/data/gate.ts";
 import { type Answer, NoAnswer, read, send, type Send } from "../src/data/send.ts";
@@ -125,6 +126,20 @@ describe("a host that's in trouble", () => {
     const { answers, hosts } = await program(NOW);
     hosts.instead = (h) => (/^(?:meps|ecmwf) /.test(nameOf(h)) ? { status: 400 } : undefined);
     for (let i = 0; i < 4; i++) expect(await answers.forecast({ latitude: 61 + i, longitude: 25 })).toMatch(/\nTomorrow, [^]+\nNot compared: FMI's model MEPS couldn't be read; the European ECMWF couldn't be read\.\n/);
+  });
+  test("forecasts are asked for every 2 minutes while they're down, whoever asks about whatever place, and the measurements are still there", async () => {
+    const { answers, hosts, clock, gate: g } = await program(NOW);
+    g.forAll = { [HOSTS.forecast.id]: 240 };
+    const squares = Array.from({ length: 75 }, (_, i) => ({ latitude: 61 + (i % 10) / 10, longitude: 24 + Math.floor(i / 10) / 10 }));
+    const isForecast = (name: string) => /^(?:edited|meps|ecmwf) /.test(name);
+    hosts.instead = (h) => (isForecast(nameOf(h)) ? { status: 500 } : undefined);
+    // Each minute somebody asks about a new place, and all the others ask again about theirs
+    for (let i = 0; i < 15; i++, clock.at += MINUTE) for (const at of squares.slice(0, i + 1)) expect(await answers.forecast(at)).toMatch(/\nNO FORECAST for .+\nMeasured: /);
+    expect(hosts.asked.filter(isForecast).length).toBeLessThanOrEqual(9);
+    hosts.instead = () => undefined;
+    let got = 0;
+    for (const at of squares.slice(15)) if ((await answers.forecast(at)).includes("\nTomorrow, ")) got++;
+    expect(got).toBe(60);
   });
   test("a place's failure doesn't tell when somebody asked, and one of a whole service does: that's alike for everybody", async () => {
     const { answers, hosts, clock } = await program(NOW);
@@ -495,7 +510,9 @@ describe("the tools ask no more than they need", () => {
       for (const name of await asked()) news[name] ??= minute;
     }
     expect(news).toEqual({ warnings: 5, now: 10, edited: 60, past: 180, meps: 360, ecmwf: 360 });
-    // As SECURITY.md says
+    // As public.json says it to everybody, and SECURITY.md
+    expect(about.limits.en).toContain("are read again after 5 minutes, measurements after 10, a forecast after an hour, and the models after 6.");
+    expect(about.limits.fi).toContain("haetaan uudelleen 5 minuutin, mittaukset 10 minuutin, ennuste tunnin ja mallit 6 tunnin kuluttua.");
     const security = readFileSync("SECURITY.md", "utf8");
     for (const said of ["| 12 hours. It's read again after 1 to 12 |", "| 2 days. They're read again after 10 minutes, or 3 hours for whole days |", "| A day. A list older than 3 hours isn't told |"]) expect(security).toContain(said);
     expect(Object.values(HOSTS).map(({ lasts }) => lasts / HOUR)).toEqual([3, 48, 12]);

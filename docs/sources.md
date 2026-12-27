@@ -9,6 +9,7 @@ FMI's [documentation](https://en.ilmatieteenlaitos.fi/open-data-manual) allows 2
 | | In an hour | In a day |
 | --- | --- | --- |
 | A person's own server, at most | 120 | 2,880 |
+| The public server, at most | 300 | 7,200 |
 
 ## Warnings
 

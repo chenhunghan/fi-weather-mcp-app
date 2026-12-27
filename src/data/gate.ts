@@ -40,7 +40,7 @@ export const HOSTS = {
   warnings: { id: "alerts.fmi.fi", name: "FMI's list of warnings", most: 40, lasts: 3 * HOUR },
   // Of the whole country in one answer
   stations: { id: "stations.opendata.fmi.fi", name: "FMI's measurements", most: 20, lasts: 2 * DAY, server: OPEN_DATA, apart: true },
-  // Another answer for each place, which shows where was asked about. So they don't stay for long
+  // Another answer for each place. Whoever runs a public server can see which ones were asked about, so they don't stay for long
   forecast: { id: "forecast.opendata.fmi.fi", name: "FMI's forecast", most: 60, lasts: 12 * HOUR, server: OPEN_DATA, apart: true, places: true },
 } as const satisfies Record<string, Host>;
 /** On a computer, a reset waits for all of them */
@@ -81,6 +81,9 @@ export interface Read<T> {
   old?: string;
 }
 
+/** Requests an hour in a server for everybody, by the hosts' ids, in place of their `most` */
+export type ForAll = Record<string, number>;
+
 /** A reader's word for an answer in the usual form that doesn't have what was asked for */
 export class Without extends Error {}
 
@@ -91,6 +94,7 @@ export class Gate {
   private kept: Kept;
   private send: Send;
   private alone: Alone;
+  forAll?: ForAll;
 
   constructor(kept: Kept, send: Send, alone: Alone) {
     this.kept = kept;
@@ -193,9 +197,10 @@ export class Gate {
     const away = this.away([host.server ?? host.id, host.id, question.id]);
     if (away) throw away;
     if (this.taken() >= PATIENCE) throw this.late(host);
-    const limit = { what: `asked ${host.id}`, most: host.most, ms: HOUR };
+    const most = this.forAll?.[host.id] ?? host.most;
+    const limit = { what: `asked ${host.id}`, most, ms: HOUR };
     const allowed = this.kept.allow(limit);
-    if (!allowed.ok) throw new Tell(`${host.name} has been asked ${host.most} times in the last hour, the most this server does. It can go on after ${this.after(allowed.waitMs)}.`);
+    if (!allowed.ok) throw new Tell(`${host.name} has been asked ${most} times in the last hour, the most this server does. It can go on after ${this.after(allowed.waitMs)}.`);
     let answer: Answer;
     try {
       answer = await this.send(url, { ...LIMITS, again: () => this.kept.allow(limit).ok });

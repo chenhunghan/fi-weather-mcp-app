@@ -1,0 +1,130 @@
+{
+  "$schema": "./public.schema.json",
+  "name": "io.github.chenhunghan/fi-weather-mcp-app",
+  "title": {
+    "en": "Weather in Finland (unofficial)",
+    "fi": "Suomen sää (epävirallinen)"
+  },
+  "description": {
+    "en": "Finland's weather: warnings in FMI's own words, forecasts, and whether it's usual.",
+    "fi": "Suomen sää: Ilmatieteen laitoksen varoitukset, ennusteet ja se, onko sää tavanomainen."
+  },
+  "about": {
+    "en": "Tells the weather in any municipality or village in Finland, from the open data of the Finnish Meteorological Institute (FMI): first the warnings, in FMI's own words, then what changes soon, the coming days, and how sure the forecast is. It also compares the weather with what was usual in 1991–2020, and says how deep the snow is. It's no warning service: it looks when you ask. In danger, call 112. FMI didn't make, check or approve it.",
+    "fi": "Kertoo sään missä tahansa Suomen kunnassa tai kylässä Ilmatieteen laitoksen avoimesta datasta: ensin varoitukset laitoksen omin sanoin, sitten lähiajan muutokset, tulevat päivät ja ennusteen varmuuden. Vertaa säätä myös vuosien 1991–2020 keskiarvoihin ja kertoo lumen syvyyden. Tämä ei ole varoituspalvelu, vaan tiedot haetaan, kun kysyt. Soita hätätilanteessa 112. Ilmatieteen laitos ei ole tehnyt, tarkistanut tai hyväksynyt tätä."
+  },
+  "examples": {
+    "en": [
+      "What's the weather in Tampere this week, and how sure is it?",
+      "Are there any weather warnings for Lapland?",
+      "When does the rain begin in Oulu tomorrow?",
+      "Is this much snow usual for the time of year in Utsjoki?"
+    ],
+    "fi": [
+      "Millainen sää Tampereella on tällä viikolla, ja kuinka varma ennuste on?",
+      "Onko Lapissa voimassa säävaroituksia?",
+      "Milloin sade alkaa huomenna Oulussa?",
+      "Onko Utsjoella tähän aikaan vuodesta yleensä näin paljon lunta?"
+    ]
+  },
+  "questions": {
+    "en": [
+      {
+        "q": "Are there weather warnings in Finland now?",
+        "a": "Ask an AI assistant that this server is connected to, and say where you are. It reads the Finnish Meteorological Institute's list of warnings and tells them in the institute's own words, with their times and areas. When the list can't be read, it says so."
+      },
+      {
+        "q": "How do I know if the weather is usual for the time of year?",
+        "a": "It compares the last 7 and 30 days, as measured at the nearest station, and the coming days with the means of 1991–2020. One warm or cold month says nothing about the climate."
+      },
+      {
+        "q": "How sure is the weather forecast?",
+        "a": "The forecast is the one that the institute's meteorologists edit. Beside it, the answer looks at two models, MEPS for about two days and the European ECMWF, and says when they differ much."
+      },
+      {
+        "q": "What does no weather warning mean?",
+        "a": "That the institute's newest list has none for that place. The answer says when that list was made. If it couldn't be read, the answer says that instead, and never that there are none."
+      }
+    ],
+    "fi": [
+      {
+        "q": "Onko Suomessa nyt säävaroituksia?",
+        "a": "Kysy tekoälyavustajalta, johon tämä palvelin on yhdistetty, ja kerro, missä olet. Se lukee Ilmatieteen laitoksen varoitukset ja kertoo ne laitoksen omin sanoin, aikoineen ja alueineen. Jos varoituksia ei saada luettua, vastaus kertoo sen."
+      },
+      {
+        "q": "Mistä tietää, onko sää tavanomainen vuodenaikaan nähden?",
+        "a": "Vastaus vertaa lähimmän havaintoaseman viimeisiä 7 ja 30 päivää sekä tulevia päiviä vuosien 1991–2020 keskiarvoihin. Yksi lämmin tai kylmä kuukausi ei vielä kerro mitään ilmastosta."
+      },
+      {
+        "q": "Kuinka varma sääennuste on?",
+        "a": "Ennuste on se, jota Ilmatieteen laitoksen meteorologit muokkaavat. Sitä verrataan kahteen malliin: MEPS-malliin noin kahden päivän ajalta ja eurooppalaiseen ECMWF-malliin. Vastaus kertoo, jos ne eroavat paljon toisistaan."
+      },
+      {
+        "q": "Mitä tarkoittaa, ettei säävaroituksia ole?",
+        "a": "Sitä, ettei Ilmatieteen laitoksen uusimmassa luettelossa ole varoitusta kyseiseen paikkaan. Vastaus kertoo, milloin luettelo on tehty. Jos sitä ei saada luettua, vastaus kertoo sen eikä väitä, ettei varoituksia ole."
+      }
+    ]
+  },
+  "places": [],
+  "sources": [
+    {
+      "name": "Ilmatieteen laitos, säävaroitukset",
+      "url": "https://www.ilmatieteenlaitos.fi/varoitukset",
+      "covers": {
+        "en": "The warnings for the next 0 to 5 days, for land, seas and big lakes",
+        "fi": "Varoitukset 0–5 päiväksi eteenpäin maa-alueille, merille ja suurille järville"
+      },
+      "licence": {
+        "en": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+        "fi": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/deed.fi)"
+      }
+    },
+    {
+      "name": "Ilmatieteen laitos, avoin data",
+      "url": "https://www.ilmatieteenlaitos.fi/avoin-data",
+      "covers": {
+        "en": "The forecast that its meteorologists edit, the models MEPS and ECMWF, what its stations have measured, and the means of 1991–2020",
+        "fi": "Meteorologien muokkaama ennuste, MEPS- ja ECMWF-mallit, havaintoasemien mittaukset sekä vuosien 1991–2020 keskiarvot"
+      },
+      "licence": {
+        "en": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+        "fi": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/deed.fi)"
+      }
+    }
+  ],
+  "limits": {
+    "en": "Free, without an account, and shared by everyone. One internet address or network gets up to 200 requests a minute. All together get 1,000 an hour, and one gets at most half of what the others have left of them. Forecasts are read at most 240 times an hour, so in a busy hour one can be missing for a place that nobody has asked about yet. Warnings are the same for everyone, and are read again after 5 minutes, measurements after 10, a forecast after an hour, and the models after 6.",
+    "fi": "Maksuton, ilman tunnuksia ja kaikille yhteinen. Yhdestä IP-osoitteesta tai verkosta voi tehdä enintään 200 pyyntöä minuutissa. Kaikista yhteensä niitä voi tehdä enintään 1 000 tunnissa, ja yhdestä enintään puolet siitä, mitä muilta on jäänyt käyttämättä. Ennusteita haetaan enintään 240 kertaa tunnissa, joten ruuhka-aikana ennuste voi puuttua paikasta, josta kukaan ei ole vielä kysynyt. Varoitukset haetaan uudelleen 5 minuutin, mittaukset 10 minuutin, ennuste tunnin ja mallit 6 tunnin kuluttua."
+  },
+  "cannot": {
+    "en": [
+      "Warn you by itself: it looks when your assistant asks",
+      "Replace the authorities: in danger, call 112",
+      "Say from an unread list that there are no warnings",
+      "Tell the weather outside Finland",
+      "Tell the weather on your street: a forecast is for an area of about 5 by 11 kilometres",
+      "Tell about road conditions, northern lights or the sea's water level",
+      "Remember your places: your assistant does that"
+    ],
+    "fi": [
+      "Varoittaa oma-aloitteisesti: tiedot haetaan, kun avustajasi kysyy",
+      "Korvata viranomaisia: soita hätätilanteessa 112",
+      "Päätellä, ettei varoituksia ole, jos niitä ei saatu luettua",
+      "Kertoa säätä Suomen ulkopuolelta",
+      "Kertoa säätä juuri sinun kadullasi: ennuste koskee noin 5 × 11 kilometrin aluetta",
+      "Kertoa ajokelistä, revontulista tai meriveden korkeudesta",
+      "Muistaa paikkojasi: sen tekee avustajasi"
+    ]
+  },
+  "check": {
+    "tool": "weather_forecast",
+    "arguments": {
+      "place": "Tampere"
+    },
+    "expect": [
+      "by FMI's list of",
+      "Tampere, FMI's forecast",
+      "Source: Finnish Meteorological Institute, CC BY 4.0"
+    ]
+  }
+}
