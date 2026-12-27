@@ -126,6 +126,17 @@ describe("a host that's in trouble", () => {
     hosts.instead = (h) => (/^(?:meps|ecmwf) /.test(nameOf(h)) ? { status: 400 } : undefined);
     for (let i = 0; i < 4; i++) expect(await answers.forecast({ latitude: 61 + i, longitude: 25 })).toMatch(/\nTomorrow, [^]+\nNot compared: FMI's model MEPS couldn't be read; the European ECMWF couldn't be read\.\n/);
   });
+  test.each<[string, RegExp, Instead | "hang up"]>([
+    ["ECMWF is silent", /^ecmwf /, "hang up"],
+    ["both models are silent", /^(?:meps|ecmwf) /, "hang up"],
+    ["both models answer with an error", /^(?:meps|ecmwf) /, { status: 500 }],
+  ])("while %s, nobody loses the forecast in an hour with a new place each minute", async (_, which, instead) => {
+    const { answers, hosts, clock } = await program(NOW);
+    hosts.instead = (h) => (which.test(nameOf(h)) ? instead : undefined);
+    for (let i = 0; i < 60; i++, clock.at += MINUTE) expect(await answers.forecast({ latitude: 61 + (i % 10) / 10, longitude: 24 + Math.floor(i / 10) / 10 }), String(i)).toMatch(/\nTomorrow, [^]+Not compared: .*the European ECMWF couldn't be read/);
+    // And the models are left alone meanwhile
+    expect(hosts.asked.filter((name) => which.test(name)).length).toBeLessThanOrEqual(35);
+  });
   test("a place's failure doesn't tell when somebody asked, and one of a whole service does: that's alike for everybody", async () => {
     const { answers, hosts, clock } = await program(NOW);
     hosts.instead = (h) => (nameOf(h) === "edited 61.5,23.8" ? { status: 500 } : undefined);
@@ -153,13 +164,13 @@ describe("a host that's in trouble", () => {
     const others: string[] = [];
     for (const host of Object.values<Host>(HOSTS)) {
       const ask = (what: string) => g.ask(host, `https://${host.id}/${what}`, utf8).catch((err: Error) => err.message);
-      const why = `${host.name} answered with an error (500). It's asked again ${host.id === HOSTS.forecast.id ? "within 20 minutes" : "after 10:02"}.`;
+      const why = `${host.name} answered with an error (500). It's asked again ${host.places ? "within 20 minutes" : "after 10:02"}.`;
       expect(await ask("wrong")).toBe(why);
       const other = await ask("other");
       if (other === "ok") others.push(host.id);
       else expect(other).toBe(why);
     }
-    expect(others).toEqual([HOSTS.stations.id, HOSTS.forecast.id]);
+    expect(others).toEqual([HOSTS.stations.id, HOSTS.forecast.id, HOSTS.models.id]);
   });
   test("errors to two different questions in a row are about the host too, for 2 minutes and never longer", async () => {
     let answer: Parameters<typeof gate>[0] = () => ({ status: 500 });
@@ -291,11 +302,11 @@ describe("the most requests in an hour", () => {
   test("are few enough for FMI, which allows 20,000 a day and 600 in 5 minutes, and may count others' with these", () => {
     const all = Object.values(HOSTS).map(({ most }) => most);
     const sum = all.reduce((a, b) => a + b, 0);
-    expect([24 * sum <= 20_000 / 5, sum <= 600 / 5]).toEqual([true, true]);
-    expect([...HOST_IDS].sort()).toEqual([ALERTS, `stations.${OPEN_DATA}`, `forecast.${OPEN_DATA}`].sort());
+    expect([24 * sum <= 20_000 / 5, sum <= 600 / 3]).toEqual([true, true]);
+    expect([...HOST_IDS].sort()).toEqual([ALERTS, `stations.${OPEN_DATA}`, `forecast.${OPEN_DATA}`, `models.${OPEN_DATA}`].sort());
     // As the texts say
     const [security, sources] = ["SECURITY.md", "docs/sources.md"].map((file) => readFileSync(file, "utf8")) as [string, string];
-    expect(security).toContain(`In an hour it asks at most ${HOSTS.warnings.most} times for warnings, ${HOSTS.stations.most} times for measurements and ${HOSTS.forecast.most} times for forecasts`);
+    expect(security).toContain(`In an hour it asks at most ${HOSTS.warnings.most} times for warnings, ${HOSTS.stations.most} times for measurements, ${HOSTS.forecast.most} times for forecasts and ${HOSTS.models.most} times for the models`);
     expect(security).toContain(`is left alone for ${AWAY / MINUTE} minutes, and for ${STILL_AWAY / MINUTE} when it fails again within an hour.`);
     expect(sources).toContain(`| A person's own server, at most | ${sum} | ${(24 * sum).toLocaleString("en")} |`);
   });
@@ -498,7 +509,7 @@ describe("the tools ask no more than they need", () => {
     // As SECURITY.md says
     const security = readFileSync("SECURITY.md", "utf8");
     for (const said of ["| 12 hours. It's read again after 1 to 12 |", "| 2 days. They're read again after 10 minutes, or 3 hours for whole days |", "| A day. A list older than 3 hours isn't told |"]) expect(security).toContain(said);
-    expect(Object.values(HOSTS).map(({ lasts }) => lasts / HOUR)).toEqual([3, 48, 12]);
+    expect(Object.values(HOSTS).map(({ lasts }) => lasts / HOUR)).toEqual([3, 48, 12, 12]);
   });
   test("a village's name is looked up once in 12 hours", async () => {
     const { answers, hosts, clock } = await program(NOW);

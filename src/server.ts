@@ -41,7 +41,7 @@ export function createServer(answers: Answers): McpServer {
     "weather_forecast",
     {
       title: "Weather at a place",
-      description: "The weather at a place in Finland: FMI's warnings for it first, then what changes soon, today, tomorrow and the week, how sure that is, what's measured nearby now, and what's usual. With a day, that day by the hour. Good to look at every morning.",
+      description: "The weather at a place in Finland: FMI's warnings for it first, then what changes soon, today, tomorrow and the week, where the weather models differ from that, what's measured nearby now, and what's usual. With a day, that day by the hour. Good to look at every morning.",
       inputSchema: z.object({ place: z.string().max(60).nullish().describe(NAMED), ...place, day: z.string().max(20).nullish().describe("For the hours of one day: today, tomorrow, a weekday, or a date such as 2027-01-31, up to 9 days ahead"), language }),
       annotations: READS,
     },

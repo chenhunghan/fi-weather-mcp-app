@@ -13,7 +13,7 @@ Problems at Cloudflare, GitHub, an assistant or a source belong with them.
 Where somebody asks about is often their home. So:
 
 - **Coordinates are rounded to 0.1°,** to an area of about 5 by 11 km, before they leave or are kept. The same goes for a municipality's middle and a village's place.
-- **The name of a municipality stays here:** this program knows where all of them are. The name of a village is sent to FMI, to hear where it is, and kept only when FMI knows it.
+- **The name of a municipality stays here:** this program knows where all of them are. Any other name is sent to FMI, to hear where it is, and kept only when FMI knows it.
 - **What you typed isn't written down otherwise,** and there's no log and no telemetry.
 - **What was read for a place is kept,** and so shows roughly where was asked about. On Cloudflare it's encrypted, and its name in the storage doesn't show the place. On your computer it can be read by you only.
 - **Your assistant keeps what it was told,** in its chat history and by its company's rules. This program has no say in that.
@@ -25,12 +25,12 @@ Only the Finnish Meteorological Institute (FMI) is asked:
 | Address | When | What it learns |
 | --- | --- | --- |
 | `alerts.fmi.fi` | Questions about warnings, and any forecast | That somebody wants the warnings, always of the whole country |
-| `opendata.fmi.fi` | A forecast | The rounded place, and a village's name |
+| `opendata.fmi.fi` | A forecast, what's usual, and the warnings of a village or of coordinates | The rounded place, and a village's name |
 | `opendata.fmi.fi` | What's measured, and what's usual | That somebody wants the measurements, always of the whole country |
 
 It also sees this program's name and version, and where the request comes from: your own internet address from your computer, or one of Cloudflare's, in Finland as far as Cloudflare keeps to it. Cloudflare adds a header, `CF-Worker`, with the domain your server is on, such as `<you>.workers.dev`. That name is one you chose, so don't choose your own name if you mind.
 
-It only reads, and only when an assistant asks, which can be in a routine. In an hour it asks at most 40 times for warnings, 20 times for measurements and 60 times for forecasts, and one request at a time for each of these. A request that was on its way when Cloudflare ended that part of your server is sent once more. After a failure the one question is left alone for 2 minutes, and for 20 when it fails again within an hour. When the failure may be about more than that question, such as no answer at all, all questions of its kind are left alone too: for 2 minutes, and for 20 when another question failed within the hour. An error about a forecast or the measurements is first taken to be about that question. When another question gets one too, before any answer, its kind is left alone for 2 minutes at a time until it answers. After 403 or 429 the whole address is left alone, for an hour or 15 minutes, or as long as it asks, up to a day.
+It only reads, and only when an assistant asks, which can be in a routine. In an hour it asks at most 40 times for warnings, 20 times for measurements, 60 times for forecasts and 40 times for the models beside them, and one request at a time for each of these. A request that was on its way when Cloudflare ended that part of your server is sent once more. After a failure the one question is left alone for 2 minutes, and for 20 when it fails again within an hour. When the failure may be about more than that question, such as no answer at all, all questions of its kind are left alone too: for 2 minutes, and for 20 when another question failed within the hour. An error about a forecast, a model or the measurements is first taken to be about that question. When another question gets one too, before any answer, its kind is left alone for 2 minutes at a time until it answers. After 403 or 429 the whole address is left alone, for an hour or 15 minutes, or as long as it asks, up to a day.
 
 ## What's kept
 

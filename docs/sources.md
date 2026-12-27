@@ -8,7 +8,7 @@ FMI's [documentation](https://en.ilmatieteenlaitos.fi/open-data-manual) allows 2
 
 | | In an hour | In a day |
 | --- | --- | --- |
-| A person's own server, at most | 120 | 2,880 |
+| A person's own server, at most | 160 | 3,840 |
 
 ## Warnings
 
@@ -22,7 +22,8 @@ FMI's [documentation](https://en.ilmatieteenlaitos.fi/open-data-manual) allows 2
 - `onset` and `expires` are the times that are told. The headline has them too, as "Sun 17.33 - Mon 0.00".
 - The lists say that they have the warnings for the next 0 to 5 days.
 - An empty list wasn't seen. It's believed when it's whole, FMI's, and says when it was made.
-- A message with another `status` than `Actual`, or with the type `Cancel`, isn't told. Neither was seen.
+- A message with the status `Test`, `Exercise`, `Draft` or `System`, or with the type `Cancel`, isn't told. None was seen. Any other that isn't `Actual`, or none, is told as one that couldn't be placed, and so is all that isn't understood or contradicts itself.
+- Many warnings for the sea name only the sea. So a place within 30 km of one hears that it's there: Kotka's middle was 3 km from one, Helsinki's 3 and Kalajoki's 27. The 30 km are this program's choice. It doesn't know a coast, so a town a little inland hears of it too.
 - The names of the seas "Merenkurkku" and "Perämeren eteläosa" weren't seen in a warning, only the others. A place in them is also found by its coordinates.
 
 ## Numbers
@@ -40,7 +41,9 @@ A place that FMI doesn't know, or has no forecast for, is a 400 with a text: "No
 - Hours after its end are there, all `NaN`. `WindGust` was `NaN` everywhere, and `HourlyMaximumGust` wasn't.
 - `Precipitation1h` is taken as the rain of the hour before, as FMI's description says. `PrecipitationForm` is 0 drizzle, 1 rain, 2 sleet, 3 snow, 4 freezing drizzle, 5 freezing rain, 6 hail, and `NaN` in most hours with very little rain. `WeatherSymbol3` 91 is mist and 92 fog. Of these only 0, 1, 2 and 3 were seen; the others are from FMI's descriptions.
 
-The models for comparison are `fmi::forecast::meps::surface::point::multipointcoverage`, for about 2.5 days, and `ecmwf::forecast::surface::point::multipointcoverage`, for 10. The answer calls 4 degrees or 5 mm in a day a difference. That's this program's choice, and not FMI's.
+The models for comparison are `fmi::forecast::meps::surface::point::multipointcoverage`, for about 2.5 days, and `ecmwf::forecast::surface::point::multipointcoverage`, for 10. The answer compares whole days, by their lowest and highest temperature and their rain. It calls these a difference: 4 degrees, 5 mm, a dry day against 1 mm or more, and frost against none when they're more than a degree apart. A model that was made more than 24 hours ago is told as old. These are this program's choices, and not FMI's. The wind isn't compared.
+
+FMI's edited forecast may itself be made from ECMWF's. That wasn't checked. So it proves little that they show the same, and the answer doesn't call the forecast sure.
 
 ### Measurements
 
@@ -53,4 +56,4 @@ The models for comparison are `fmi::forecast::meps::surface::point::multipointco
 
 ## Municipalities
 
-[Wikidata](https://www.wikidata.org) (CC0), once: the 308 municipalities of 2026 with their number, names, place and region, for `src/municipalities.ts`. So a municipality's name isn't sent to anybody.
+[Wikidata](https://www.wikidata.org) (CC0), once: the 308 municipalities of 2026 with their number, names, place and region, for `src/municipalities.ts`. So a municipality's name isn't sent to anybody. Some are found by more names than one, such as "Pedersören kunta", the official one, and "Pedersöre". Finnish endings are understood for municipalities, regions and seas (`src/names.ts`), but not for villages. Whether FMI understands them wasn't seen, so the answer asks for the name without one.

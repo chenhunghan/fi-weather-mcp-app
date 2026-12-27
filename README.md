@@ -2,7 +2,7 @@
 
 Ask Claude, ChatGPT, Muse or another AI assistant about the weather in Finland. For example:
 
-- What's the weather in Tampere this week, and how sure is it?
+- What's the weather in Tampere this week, and do the models show the same?
 - Are there any weather warnings for Lapland?
 - When does the rain begin in Oulu tomorrow?
 - Is this much snow usual for December?
@@ -18,11 +18,11 @@ Suomeksi: kysy tekoälyavustajalta säästä, säävaroituksista ja siitä, onko
 
 | What | From | Good to know |
 | --- | --- | --- |
-| Warnings: wind, rain, slippery roads and pavements, thunder, cold, heat, forest fires, waves | FMI's list, in FMI's own words, whole, with times and areas | For up to 5 days ahead |
+| Warnings: wind, rain, slippery roads and pavements, thunder, cold, heat, forest fires, waves | FMI's list, in FMI's own words, whole, with times and areas | For up to 5 days ahead. For a place near the sea or a big lake, also which warnings there are out there |
 | The forecast for a municipality, a village or a point | The one that FMI's meteorologists edit | For 9 to 10 days ahead. An answer tells 7 of them, or one by the hour |
-| How sure that is | Two models beside it: FMI's MEPS for about 2 days, and the European ECMWF | It says when they differ much |
+| What the models show | Two of them beside it: FMI's MEPS for about 2 days, and the European ECMWF for the week | It says when their temperature or rain differs much, and up to which day they were compared. That they show the same doesn't make it sure: FMI's forecast may itself be made from them |
 | What's measured now | The nearest of FMI's stations | With its name, how far it is, and when it measured |
-| Whether it's usual | The same stations' last 30 days, against the means of 1991–2020 | Also how deep the snow is, and since when |
+| Whether it's usual | The same stations' last 30 days, against the means of 1991–2020 | Also how deep the snow is, and since when. Too few days known, and it gives those instead of a verdict |
 
 An answer begins like this (words and numbers are invented):
 
@@ -98,7 +98,7 @@ For another assistant, add a local (stdio) MCP server there, with the command `n
 
 ## Who learns what
 
-- **FMI learns roughly where** somebody asks about, to an area of about 5 by 11 km, and nothing about who asks or why. For a village it's also asked where that is, by its name. Of warnings and measurements it learns no place: those are read for the whole country.
+- **FMI learns roughly where** somebody asks about, to an area of about 5 by 11 km, and nothing about who asks or why. That's so for a forecast, for what's usual, and for the warnings of a village or of coordinates. A village's name is sent to it too. It learns no place from a question about the warnings of a municipality, a region, a sea or the whole country, and the measurements are always read for the whole country.
 - **The server doesn't remember your places.** Your assistant does. A place's forecast is kept for 12 hours, on Cloudflare encrypted. There's no log.
 - **The server does nothing by itself.** It asks only when your assistant does, and that can be a routine you've set up.
 - **The company behind your assistant sees everything** you ask and the answers.
@@ -108,7 +108,7 @@ Details: [SECURITY.md](SECURITY.md).
 ## When something is wrong
 
 - **"Couldn't be read"** or "didn't answer": FMI didn't answer, or its form has changed. The rest is there. Ask again after the time that the answer names.
-- **Your village isn't found**: FMI knows most villages by their Finnish or Swedish name. When several have the same name, add the municipality: "Koskela, Oulu". Or ask with the municipality.
+- **Your village isn't found**: FMI knows most villages by their Finnish or Swedish name. Give it without an ending: “Nuorgam”, not “Nuorgamissa”. When several have the same name, add the municipality: "Koskela, Oulu". Or ask with the municipality.
 - **It isn't what you see outside**: the nearest station can be far away, and the answer says how far. A forecast is for an area of about 5 by 11 km.
 - **You forgot your PIN**: in Cloudflare, open your Worker, then *Settings* → *Variables and Secrets*, and change `OWNER_PIN`.
 
