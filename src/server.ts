@@ -5,6 +5,7 @@ import packageJson from "../package.json" with { type: "json" };
 import type { Answers } from "./answers.ts";
 import { oneQuestion } from "./data/gate.ts";
 import { LANGUAGES } from "./data/warnings.ts";
+import { NAME_AT_MOST } from "./places.ts";
 import { Tell } from "./tell.ts";
 
 const INSTRUCTIONS = `Finland's weather from the Finnish Meteorological Institute (FMI): warnings, forecasts, measurements, and what's usual.
@@ -42,7 +43,7 @@ export function createServer(answers: Answers): McpServer {
     {
       title: "Weather at a place",
       description: "The weather at a place in Finland: FMI's warnings for it first, then what changes soon, today, tomorrow and the week, where the weather models differ from that, what's measured nearby now, and what's usual. With a day, that day by the hour. Good to look at every morning.",
-      inputSchema: z.object({ place: z.string().max(60).nullish().describe(NAMED), ...place, day: z.string().max(20).nullish().describe("For the hours of one day: today, tomorrow, a weekday, or a date such as 2027-01-31, up to 9 days ahead"), language }),
+      inputSchema: z.object({ place: z.string().max(NAME_AT_MOST).nullish().describe(NAMED), ...place, day: z.string().max(20).nullish().describe("For the hours of one day: today, tomorrow, a weekday, or a date such as 2027-01-31, up to 9 days ahead"), language }),
       annotations: READS,
     },
     (asked) => answer(() => answers.forecast(asked)),
@@ -53,7 +54,7 @@ export function createServer(answers: Answers): McpServer {
     {
       title: "Is this usual?",
       description: "Whether the weather is usual for the time of year at a place in Finland: the last 7 and 30 days as measured, and the coming days, against 1991–2020. Also how deep the snow is and since when there has been some.",
-      inputSchema: z.object({ place: z.string().max(60).nullish().describe(NAMED), ...place }),
+      inputSchema: z.object({ place: z.string().max(NAME_AT_MOST).nullish().describe(NAMED), ...place }),
       annotations: READS,
     },
     (asked) => answer(() => answers.usual(asked)),
@@ -64,7 +65,7 @@ export function createServer(answers: Answers): McpServer {
     {
       title: "Weather warnings",
       description: "FMI's warnings in its own words, for up to 5 days ahead: for all of Finland, or for a place, a region or a sea. Wind, rain, slippery pavements and roads, thunder, cold, heat, forest fires, floods and waves.",
-      inputSchema: z.object({ place: z.string().max(60).nullish().describe(`${NAMED}. Also a region or a sea: “Lapland”, “Gulf of Finland”. Without it, all of Finland`), ...place, language }),
+      inputSchema: z.object({ place: z.string().max(NAME_AT_MOST).nullish().describe(`${NAMED}. Also a region or a sea: “Lapland”, “Gulf of Finland”. Without it, all of Finland`), ...place, language }),
       annotations: READS,
     },
     (asked) => answer(() => answers.warnings(asked)),

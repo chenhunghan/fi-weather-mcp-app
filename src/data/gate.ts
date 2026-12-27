@@ -29,6 +29,8 @@ export interface Host {
   lasts: number;
   /** Several of these can be one server, each with a queue and a limit of its own. A no to one is a no to all */
   server?: string;
+  /** … but a no to this one is about it alone: the others can do without it */
+  alone?: true;
   /** One question's 5xx says nothing about the others. Only when another one's follows, before any answer, does it */
   apart?: true;
   /** Its questions are places that people ask about. When one of them rests, no time is told: that would show when somebody else asked */
@@ -42,8 +44,8 @@ export const HOSTS = {
   stations: { id: "stations.opendata.fmi.fi", name: "FMI's measurements", most: 20, lasts: 2 * DAY, server: OPEN_DATA, apart: true },
   // Another answer for each place. Whoever runs a public server can see which ones were asked about, so they don't stay for long
   forecast: { id: "forecast.opendata.fmi.fi", name: "FMI's forecast", most: 60, lasts: 12 * HOUR, server: OPEN_DATA, apart: true, places: true },
-  // The models beside it. Their trouble, or many places, must not take the forecast from anybody, so they have an hour and a queue of their own
-  models: { id: "models.opendata.fmi.fi", name: "FMI's models", most: 40, lasts: 12 * HOUR, server: OPEN_DATA, apart: true, places: true },
+  // The models beside it. Their trouble, a no to them, or many places must not take the forecast from anybody, so they have an hour and a queue of their own
+  models: { id: "models.opendata.fmi.fi", name: "FMI's models", most: 40, lasts: 12 * HOUR, server: OPEN_DATA, alone: true, apart: true, places: true },
 } as const satisfies Record<string, Host>;
 /** On a computer, a reset waits for all of them */
 export const HOST_IDS = Object.values(HOSTS).map((h) => h.id);
@@ -57,8 +59,8 @@ const question = new AsyncLocalStorage<{ since?: number }>();
 /** All that `run` asks for is one question. It begins with the first of it */
 export const oneQuestion = <T>(run: () => T): T => question.run({}, run);
 
-/** Runs one at a time for each host: on a computer over all of its processes */
-export type Alone = <T>(name: string, run: () => Promise<T>) => Promise<T>;
+/** Runs one at a time for each host: on a computer over all of its processes. Whoever asked waits for `left` more milliseconds */
+export type Alone = <T>(name: string, run: () => Promise<T>, left?: () => number) => Promise<T>;
 /** One at a time for each host in this process, in the order they came. */
 export function queues(): Alone {
   const last = new Map<string, Promise<unknown>>();
@@ -124,12 +126,14 @@ export class Gate {
   private async turn<T>(host: Host, run: () => Promise<T>): Promise<T> {
     const taken = this.taken();
     if (taken >= PATIENCE) throw this.late(host);
+    const ms = PATIENCE + LIMITS.ms - taken;
+    const end = this.now() + ms;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(this.late(host)), PATIENCE + LIMITS.ms - taken);
+      timer = setTimeout(() => reject(this.late(host)), ms);
     });
     try {
-      return await Promise.race([this.alone(host.id, run), late]);
+      return await Promise.race([this.alone(host.id, run, () => end - this.now()), late]);
     } finally {
       clearTimeout(timer);
     }
@@ -205,13 +209,18 @@ export class Gate {
     if (!allowed.ok) throw new Tell(`${host.name} has been asked ${most} times in the last hour, the most this server does. It can go on after ${this.after(allowed.waitMs)}.`);
     let answer: Answer;
     try {
-      answer = await this.send(url, { ...LIMITS, again: () => this.kept.allow(limit).ok });
+      const again = (): boolean => {
+        // Not the source's failure, so nothing rests
+        if (this.taken() >= PATIENCE) throw this.late(host);
+        return this.kept.allow(limit).ok;
+      };
+      answer = await this.send(url, { ...LIMITS, again });
     } catch (err) {
       if (err instanceof NoAnswer) throw this.failed(question, "didn't answer", host);
       throw err;
     }
     const pause = pauseOf(answer, this.now());
-    if (pause !== undefined) throw this.rest({ id: host.server ?? host.id, name: host.name }, "turned this server's request away", pause);
+    if (pause !== undefined) throw this.rest({ id: host.alone ? host.id : (host.server ?? host.id), name: host.name }, "turned this server's request away", pause);
     if (answer.status !== 200 && answer.status !== no) throw this.failed(question, `answered with an error (${answer.status})`, answer.status < 500 ? undefined : host, host.apart);
     return answer;
   }

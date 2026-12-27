@@ -3,12 +3,12 @@ import { type Forecast, Forecasts, NoPlace } from "./data/forecast.ts";
 import type { Gate } from "./data/gate.ts";
 import { Stations } from "./data/stations.ts";
 import { LANGUAGES, type Language, WarningList } from "./data/warnings.ts";
-import { type Asked, isCountry, municipalityOf, ONLY_FINLAND, plain, rounded, type Where, whereIs, wholeOf } from "./places.ts";
+import { type Asked, inWarnings, isCountry, municipalityOf, ONLY_FINLAND, plain, rounded, type Where, whereIs, wholeOf } from "./places.ts";
 import { isRead, type Tried, tried } from "./say.ts";
 import { Tell } from "./tell.ts";
 import { forecastTool } from "./tools/forecast.ts";
 import { usualTool } from "./tools/usual.ts";
-import { warningsTool } from "./tools/warnings.ts";
+import { namedIn, warningsTool } from "./tools/warnings.ts";
 import { dateOf, dayIn } from "./when.ts";
 
 interface InWords {
@@ -16,9 +16,10 @@ interface InWords {
 }
 const languageOf = ({ language }: InWords): Language => LANGUAGES.find((l) => l === language) ?? "en";
 
-const codesOf = (municipality: string): string[] => {
+/** Its codes and names in FMI's warnings */
+const known = (municipality: string): { codes: string[]; names?: string[] } => {
   const found = municipalityOf(municipality);
-  return found ? [found[0], found[5]] : [];
+  return found ? inWarnings(found) : { codes: [] };
 };
 
 interface Located {
@@ -55,14 +56,14 @@ export class Answers {
       });
       if (spot.country !== "Finland") throw new Tell(`${ONLY_FINLAND} The ${spot.name} that FMI knows is in another country: ${spot.country}. For one in Finland, add its municipality after a comma, or give coordinates.`);
       const name = spot.region && plain(spot.region) !== plain(spot.name) ? `${spot.name} (${spot.region})` : spot.name;
-      const where = { ...rounded(spot), name, codes: codesOf(spot.region) };
+      const where = { ...rounded(spot), name, ...known(spot.region) };
       return { where, forecast: await tried(this.forecasts.edited(where)) };
     }
     const forecast = await tried(this.forecasts.edited(found));
     if (found.codes || !isRead(forecast)) return { where: found, forecast };
     const { country, region } = forecast.value.spot;
     if (country !== "Finland") throw new Tell(`${ONLY_FINLAND} Those coordinates are in another country: ${country}.`);
-    return { where: { ...found, name: `${found.name}${region ? ` (${region})` : ""}`, codes: codesOf(region) }, forecast };
+    return { where: { ...found, name: `${found.name}${region ? ` (${region})` : ""}`, ...known(region) }, forecast };
   }
 
   async forecast({ day, ...asked }: Asked & InWords & { day?: string | null | undefined }): Promise<string> {
@@ -92,7 +93,13 @@ export class Answers {
     const whole = wholeOf(asked.place);
     const isNear = [asked.latitude, asked.longitude].some((n) => typeof n === "number");
     if (whole && isNear) throw new Tell("Give a place or coordinates, not both.");
-    const where = whole ?? (whereIs(asked) === undefined ? undefined : await this.placed(asked));
+    const found = whole ?? whereIs(asked);
+    let where = typeof found === "string" ? undefined : found;
+    if (typeof found === "string") {
+      // FMI can name areas that aren't known here, such as a lake. Without its list nothing can be told about any place
+      const read = await tried(this.warningList.newest());
+      if (isRead(read)) where = namedIn(found, read.value.warnings) ?? (await this.placed(asked));
+    } else if (found && !("points" in found)) where = await this.placed(asked);
     return warningsTool(this.warningList, this.now, languageOf(asked), where);
   }
   /** A municipality is known here, without a question to FMI */

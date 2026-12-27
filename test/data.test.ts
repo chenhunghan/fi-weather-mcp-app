@@ -93,6 +93,23 @@ describe("the lists of warnings", () => {
     const one = hosts.short();
     for (const wrong of [without(one, /<guid.*<\/guid>/), without(one, /<title>Yellow.*<\/title>/), without(one, "</item>")]) expect(() => readShort(wrong)).toThrow();
   });
+  test("an empty one with anything more than its head isn't believed, and beside others what looks like another isn't either", () => {
+    hosts.warnings = [];
+    expect(readLong(hosts.long())).toEqual({ made: NOW, ids: [], warnings: [], unread: [] });
+    const odd = ["<guid>1</guid>", "<title>Red</title>", "<itm><title>Red</title></itm>", "&lt;item>", "&amp;lt;item>", "<![CDATA[<item>]]>", "Red", "<!-- red -->", "<ns:entry>1</ns:entry>", "<description>Red</description>"];
+    for (const more of odd) {
+      expect(() => readShort(hosts.short().replace("</channel>", `${more}</channel>`)), more).toThrow();
+      expect(() => readShort(hosts.short().replace("<title>", `${more}<title>`)), more).toThrow();
+      expect(() => readLong(hosts.long().replace("</feed>", `${more.replaceAll("description", "subtitle")}</feed>`)), more).toThrow();
+    }
+    // Inside what the head has
+    expect(() => readShort(hosts.short().replace("open data (CAP)", "&lt;item&gt;"))).toThrow("another form");
+    hosts.warnings = [warning()];
+    for (const more of ["<itm><guid>2</guid></itm>", "&lt;item&gt;"]) expect(() => readShort(hosts.short().replace("</channel>", `${more}</channel>`)), more).toThrow("another form");
+    expect(() => readLong(hosts.long().replace("</feed>", "<warning><content>1</content></warning></feed>"))).toThrow("another form");
+    // Something new and harmless hides none of those that are there
+    expect(readShort(hosts.short().replace("</channel>", "<ttl>5</ttl><cloud/></channel>")).items).toHaveLength(1);
+  });
   test("a message that can't be read, or has no outline, is still told by its headline, and the others are read", () => {
     hosts.warnings = [warning(), warning({ from: "soon" }), warning({ areas: [{ names: ["a", "b", "c"], code: "FI-11" }] }), warning({ areas: [{ names: ["a", "b", "c"], polygon: "61,x 62,23 61,24" }] }), warning({ areas: [] })];
     const { warnings, unread, ids } = readLong(hosts.long());

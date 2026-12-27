@@ -23,8 +23,8 @@ const GUSTY = 15;
 const THUNDER = 20;
 /** In FMI's own weather service a day over this is hot ("helle") */
 const HOT = 25;
-/** So much between two forecasts is told. Frost in one of them is another day than none, and so is a dry one than a wet one */
-const APART = { degrees: 4, frost: 1, millimetres: 5, wet: 1 };
+/** So much between two forecasts is told. `twice` is for rain that's twice as much in one as in the other. Frost in one of them is another day than none, and so is a dry one than a wet one */
+const APART = { degrees: 3, frost: 1, millimetres: 5, wet: 1, twice: 3 };
 /** ECMWF makes a new one twice a day, and MEPS every few hours */
 const OLD_MODEL = 24 * HOUR;
 /** Further away, a station says nothing about a place */
@@ -196,7 +196,7 @@ type Numbers = NonNullable<ReturnType<typeof numbersOf>>;
 const isFrostApart = (a: number, b: number): boolean => a < 0 !== b < 0 && Math.abs(a - b) > APART.frost;
 const isWarmApart = (own: Numbers, other: Numbers): boolean => ([[own.low, other.low], [own.high, other.high]] as const).some(([a, b]) => Math.abs(a - b) >= APART.degrees || isFrostApart(a, b));
 const isDryApart = (a: number, b: number): boolean => a < WET && b >= APART.wet;
-const isRainApart = ({ rain: a }: Numbers, { rain: b }: Numbers): boolean => Math.abs(a - b) >= APART.millimetres || isDryApart(a, b) || isDryApart(b, a);
+const isRainApart = ({ rain: a }: Numbers, { rain: b }: Numbers): boolean => Math.abs(a - b) >= APART.millimetres || (Math.abs(a - b) >= APART.twice && Math.max(a, b) >= 2 * Math.min(a, b)) || isDryApart(a, b) || isDryApart(b, a);
 /** "up to Sat 2 Jan", or the days themselves when some between them are missing */
 const sayUpTo = (days: Day[], from: Day): string => (daysBetween(from, days.at(-1)!) + 1 === days.length ? `up to ${sayShort(days.at(-1)!)}` : `for ${and(days.map(sayShort))}`);
 

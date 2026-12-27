@@ -152,6 +152,22 @@ describe("a host that's in trouble", () => {
     // And the models are left alone meanwhile
     expect(hosts.asked.filter((name) => which.test(name)).length).toBeLessThanOrEqual(35);
   });
+  test.each([403, 429])("a model that's refused for a day by %s takes no forecast from anybody, and is left alone for that day", async (status) => {
+    const { answers, hosts, clock } = await program(NOW);
+    hosts.instead = (h) => (/^(?:meps|ecmwf) /.test(nameOf(h)) ? { status, headers: { "retry-after": "86400" } } : undefined);
+    for (let i = 0; i < 143; i++, clock.at += 10 * MINUTE) {
+      const text = await answers.forecast({ latitude: 61 + (i % 12) / 10, longitude: 24 + Math.floor(i / 12) / 10 });
+      expect(text, String(i)).toMatch(/\nTomorrow, [^]+Not compared: FMI's model MEPS couldn't be read; the European ECMWF couldn't be read\.\nMeasured: /);
+    }
+    expect(hosts.asked.filter((name) => /^(?:meps|ecmwf) /.test(name))).toHaveLength(1);
+    // And a no to the forecast is one to them all
+    hosts.instead = (h) => (nameOf(h).startsWith("edited") ? { status } : undefined);
+    clock.at += 20 * MINUTE;
+    const before = hosts.asked.length;
+    expect(await answers.forecast({ latitude: 64, longitude: 26 })).toContain("FMI's forecast turned this server's request away.");
+    await answers.forecast({ latitude: 64.5, longitude: 26 });
+    expect(hosts.asked.slice(before).filter((name) => !/^warnings|^now/.test(name))).toEqual(["edited 64,26"]);
+  });
   test("a place's failure doesn't tell when somebody asked, and one of a whole service does: that's alike for everybody", async () => {
     const { answers, hosts, clock } = await program(NOW);
     hosts.instead = (h) => (nameOf(h) === "edited 61.5,23.8" ? { status: 500 } : undefined);
@@ -412,6 +428,18 @@ describe("what's kept", () => {
     expect(await later(PATIENCE, async () => (await g.read(HOST, "a", HOUR, load)).old)).toBe(WHY);
     expect((await g.read(HOST, "a", HOUR, load)).value).toBe("x");
     expect(load).toHaveBeenCalledTimes(2);
+  });
+  // Cloudflare can end the part that asks (src/worker/relay.ts). That's no failure of the source
+  test("nor for one that was lost on its way, once it has taken too long", async () => {
+    const { kept } = memory(() => clock.at);
+    const clock = { at: Date.parse(NOW) };
+    const lost = (ms: number) => vi.fn<Send>(async (_, { again }) => ((clock.at += ms), again() ? { status: 200, headers: {}, body: bytes("ok") } : Promise.reject(new NoAnswer())));
+    const ask = (ms: number) => oneQuestion(() => new Gate(kept, lost(ms), queues()).ask(HOST, URL_A, utf8)).then(String, (err: Error) => err.message);
+    expect(await ask(PATIENCE - 1)).toBe("ok");
+    expect(await ask(PATIENCE)).toBe("FMI's list of warnings wasn't asked this time: the answers before it took too long. Ask again in a minute.");
+    expect(kept.get(`away ${HOST.id}`)).toBeUndefined();
+    // Two for the first one, and one for the other
+    expect(kept.get<number[]>(`times asked ${HOST.id}`)).toHaveLength(3);
   });
   test("or it says what trouble the next host is in, when it's in some", async () => {
     const { gate: g, clock, ask } = gate((url) => (url === URL_A ? new NoAnswer() : {}));

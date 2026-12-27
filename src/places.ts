@@ -52,19 +52,21 @@ export const REGIONS: Record<string, Names> = {
   "FI-18": ["Uusimaa", "Nyland", "Uusimaa"],
   "FI-19": ["Varsinais-Suomi", "Egentliga Finland", "Southwest Finland"],
 };
-/** As FMI's warnings divide them, each with a point in it. A whole sea is all that its name is in */
-const SEAS: { names: Names; whole: Names; at: Point }[] = [
-  { names: ["Perämeren pohjoisosa", "Norra Bottenviken", "Northern Bay of Bothnia"], whole: ["Perämeri", "Bottenviken", "Bay of Bothnia"], at: { latitude: 65.2, longitude: 24.2 } },
+/** As FMI's warnings divide them, each with a point in it, and the code that FMI gave it where that was seen. A whole sea is all that its name is in */
+const SEAS: { names: Names; whole: Names; at: Point; code?: string }[] = [
+  { names: ["Perämeren pohjoisosa", "Norra Bottenviken", "Northern Bay of Bothnia"], whole: ["Perämeri", "Bottenviken", "Bay of Bothnia"], at: { latitude: 65.2, longitude: 24.2 }, code: "B1N" },
   { names: ["Perämeren eteläosa", "Södra Bottenviken", "Southern Bay of Bothnia"], whole: ["Perämeri", "Bottenviken", "Bay of Bothnia"], at: { latitude: 64.2, longitude: 22.8 } },
   { names: ["Merenkurkku", "Kvarken", "The Quark"], whole: ["Merenkurkku", "Kvarken", "Kvarken"], at: { latitude: 63.4, longitude: 20.7 } },
-  { names: ["Selkämeren pohjoisosa", "Norra Bottenhavet", "Northern Sea of Bothnia"], whole: ["Selkämeri", "Bottenhavet", "Sea of Bothnia"], at: { latitude: 62.4, longitude: 20.5 } },
-  { names: ["Selkämeren eteläosa", "Södra Bottenhavet", "Southern Sea of Bothnia"], whole: ["Selkämeri", "Bottenhavet", "Sea of Bothnia"], at: { latitude: 61.2, longitude: 20.3 } },
-  { names: ["Ahvenanmeri", "Ålands hav", "Sea of Åland"], whole: ["Ahvenanmeri", "Ålands hav", "Sea of Åland"], at: { latitude: 60.0, longitude: 19.3 } },
-  { names: ["Saaristomeri", "Skärgårdshavet", "Sea of Archipelago"], whole: ["Saaristomeri", "Skärgårdshavet", "Archipelago Sea"], at: { latitude: 60.0, longitude: 21.3 } },
-  { names: ["Pohjois-Itämeren itäosa", "Norra Östersjön östra delen", "Eastern part of Northern Baltic"], whole: ["Pohjois-Itämeri", "Norra Östersjön", "Northern Baltic"], at: { latitude: 59.3, longitude: 21.5 } },
-  { names: ["Pohjois-Itämeren länsiosa", "Norra Östersjön västra delen", "Western part of Northern Baltic"], whole: ["Pohjois-Itämeri", "Norra Östersjön", "Northern Baltic"], at: { latitude: 59.3, longitude: 19.8 } },
-  { names: ["Suomenlahden länsiosa", "Västra Finska viken", "Western Gulf of Finland"], whole: ["Suomenlahti", "Finska viken", "Gulf of Finland"], at: { latitude: 59.8, longitude: 24.0 } },
-  { names: ["Suomenlahden itäosa", "Östra Finska viken", "Eastern Gulf of Finland"], whole: ["Suomenlahti", "Finska viken", "Gulf of Finland"], at: { latitude: 60.1, longitude: 26.5 } },
+  { names: ["Selkämeren pohjoisosa", "Norra Bottenhavet", "Northern Sea of Bothnia"], whole: ["Selkämeri", "Bottenhavet", "Sea of Bothnia"], at: { latitude: 62.4, longitude: 20.5 }, code: "B3N" },
+  { names: ["Selkämeren eteläosa", "Södra Bottenhavet", "Southern Sea of Bothnia"], whole: ["Selkämeri", "Bottenhavet", "Sea of Bothnia"], at: { latitude: 61.2, longitude: 20.3 }, code: "B3S" },
+  { names: ["Ahvenanmeri", "Ålands hav", "Sea of Åland"], whole: ["Ahvenanmeri", "Ålands hav", "Sea of Åland"], at: { latitude: 60.0, longitude: 19.3 }, code: "B4W" },
+  { names: ["Saaristomeri", "Skärgårdshavet", "Sea of Archipelago"], whole: ["Saaristomeri", "Skärgårdshavet", "Archipelago Sea"], at: { latitude: 60.0, longitude: 21.3 }, code: "B4E" },
+  { names: ["Pohjois-Itämeren itäosa", "Norra Östersjön östra delen", "Eastern part of Northern Baltic"], whole: ["Pohjois-Itämeri", "Norra Östersjön", "Northern Baltic"], at: { latitude: 59.3, longitude: 21.5 }, code: "B7E" },
+  { names: ["Pohjois-Itämeren länsiosa", "Norra Östersjön västra delen", "Western part of Northern Baltic"], whole: ["Pohjois-Itämeri", "Norra Östersjön", "Northern Baltic"], at: { latitude: 59.3, longitude: 19.8 }, code: "B7W" },
+  { names: ["Suomenlahden länsiosa", "Västra Finska viken", "Western Gulf of Finland"], whole: ["Suomenlahti", "Finska viken", "Gulf of Finland"], at: { latitude: 59.8, longitude: 24.0 }, code: "B5W" },
+  { names: ["Suomenlahden itäosa", "Östra Finska viken", "Eastern Gulf of Finland"], whole: ["Suomenlahti", "Finska viken", "Gulf of Finland"], at: { latitude: 60.1, longitude: 26.5 }, code: "B5E" },
+  // The only lake that was seen
+  { names: ["Saimaan eteläosa", "Södra Saimen", "Southern Lake Saimaa"], whole: ["Saimaan eteläosa", "Södra Saimen", "Southern Lake Saimaa"], at: { latitude: 61.2, longitude: 28.3 } },
 ];
 
 export const plain = (name: string): string => name.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("fi");
@@ -94,6 +96,8 @@ export interface Where extends Point {
   name: string;
   /** Its region's and its municipality's codes, when it's a municipality that was asked about */
   codes?: string[];
+  /** … and their names. FMI's area can have the one and not the other */
+  names?: string[];
 }
 /** For warnings also a whole region or a sea */
 export interface Whole {
@@ -102,6 +106,8 @@ export interface Whole {
   /** FMI's names of it */
   names: string[];
   points: Point[];
+  /** A sea, a lake or another area of FMI's, and not a region */
+  isArea?: true;
 }
 export interface Asked {
   place?: string | null | undefined;
@@ -111,13 +117,30 @@ export interface Asked {
 
 export const ONLY_FINLAND = "This server knows only Finland's weather.";
 const isFinnish = ({ latitude, longitude }: Point): boolean => latitude >= 59 && latitude <= 70.2 && longitude >= 19 && longitude <= 31.7;
+/** So long a name can be */
+export const NAME_AT_MOST = 60;
 /** Letters of any language, and what stands in names. FMI is asked with it, so nothing else is let through */
 const NAME = /^[\p{L}\p{M}][\p{L}\p{M}\d .'’,()/-]*$/u;
 
+/** What FMI's warnings can call a municipality: by itself, or its region */
+export const inWarnings = ([number, fi, sv, , , region]: Municipality) => ({ codes: [number, region], names: [fi, sv, ...REGIONS[region]!].filter(Boolean) });
+/** All that this server says of the country after a name */
+const withoutCountry = (name: string): string => name.replace(/\s+/g, " ").replace(/,\s*(?:finland|suomi)\s*$/i, "").trim();
+const isIt = (names: string[], asked: string): boolean => isNamed(names, asked) || isFinnishFormOf(plain(names[0]!), asked);
+const regionOf = (asked: string): string | undefined => Object.entries(REGIONS).find(([, names]) => isIt(names, asked))?.[0];
+/** "Tampere, Pirkanmaa" is Tampere. Undefined when it isn't a municipality and a region */
+function withRegion(asked: string): Municipality | undefined {
+  const [, first = "", last = ""] = /^([^,]+),([^,]+)$/.exec(asked) ?? [];
+  const region = regionOf(plain(last));
+  const found = region && municipalityOf(first);
+  if (!found) return undefined;
+  if (found[5] !== region) throw new Tell(`${found[1]} is in ${REGIONS[found[5]]![2]}, not in ${REGIONS[region]![2]}. Which one is meant? For a village with that name, give its municipality after a comma.`);
+  return found;
+}
+
 /** Undefined when nothing was given, and a text when it's a name that isn't a municipality's */
 export function whereIs({ place, latitude, longitude }: Asked): Where | string | undefined {
-  // Some write the country after it
-  const name = (place ?? "").replace(/\s+/g, " ").replace(/,\s*(?:finland|suomi)\s*$/i, "").trim();
+  const name = withoutCountry(place ?? "");
   const given = [latitude, longitude].filter((n): n is number => typeof n === "number");
   if (name && given.length) throw new Tell("Give a place or coordinates, not both.");
   if (given.length === 1) throw new Tell("Give both the latitude and the longitude.");
@@ -127,10 +150,10 @@ export function whereIs({ place, latitude, longitude }: Asked): Where | string |
     return { ...rounded(point), name: "the place you asked about" };
   }
   if (!name) return undefined;
-  const found = municipalityOf(name);
+  const found = municipalityOf(name) ?? withRegion(name);
   if (found) {
-    const [number, fi, , lat, lng, region] = found;
-    return { ...rounded({ latitude: lat, longitude: lng }), name: fi, codes: [number, region] };
+    const [, fi, , lat, lng] = found;
+    return { ...rounded({ latitude: lat, longitude: lng }), name: fi, ...inWarnings(found) };
   }
   if (!NAME.test(name)) throw new Tell(`That isn't a name of a place. Give a municipality or a village in Finland, or coordinates.`);
   return name;
@@ -138,15 +161,19 @@ export function whereIs({ place, latitude, longitude }: Asked): Where | string |
 
 /** A region or a sea of this name */
 export function wholeOf(asked: string | null | undefined): Whole | undefined {
-  const name = plain(asked ?? "");
+  const name = plain(withoutCountry(asked ?? ""));
   if (!name) return undefined;
-  const isIt = (names: string[]): boolean => isNamed(names, name) || isFinnishFormOf(plain(names[0]!), name);
-  const region = Object.entries(REGIONS).find(([, names]) => isIt(names));
+  const region = regionOf(name);
   if (region) {
-    const inside = MUNICIPALITIES.filter((m) => m[5] === region[0]);
-    return { name: region[1][2], codes: [region[0], ...inside.map(([number]) => number)], names: region[1], points: inside.map(([, , , latitude, longitude]) => ({ latitude, longitude })) };
+    const inside = MUNICIPALITIES.filter((m) => m[5] === region);
+    return { name: REGIONS[region]![2], codes: [region, ...inside.map(([number]) => number)], names: [...REGIONS[region]!, ...inside.flatMap(([, fi, sv]) => [fi, sv].filter(Boolean))], points: inside.map(([, , , latitude, longitude]) => ({ latitude, longitude })) };
   }
-  const seas = SEAS.filter(({ names, whole }) => isIt(names) || isIt(whole));
+  const seas = SEAS.filter(({ names, whole }) => isIt(names, name) || isIt(whole, name));
   if (!seas.length) return undefined;
-  return { name: seas.length > 1 ? seas[0]!.whole[2] : seas[0]!.names[2], codes: [], names: seas.flatMap(({ names }) => names), points: seas.map(({ at }) => at) };
+  return { name: seas.length > 1 ? seas[0]!.whole[2] : seas[0]!.names[2], codes: seas.flatMap(({ code }) => code ?? []), names: seas.flatMap(({ names }) => names), points: seas.map(({ at }) => at), isArea: true };
+}
+/** One of the areas that FMI's warnings name now, whatever it is */
+export function areaOf(asked: string, areas: Names[]): Whole | undefined {
+  const names = areas.find((names) => isIt(names, plain(withoutCountry(asked))));
+  return names && { name: names[2], codes: [], names, points: [], isArea: true };
 }
