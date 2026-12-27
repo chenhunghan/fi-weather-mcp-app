@@ -160,12 +160,29 @@ function capTime(text: string): number {
 /** The head of a list, which says whose it is and when it was made */
 const FMIS = /Meteorolog|Ilmatieteen/i;
 
+/** A list's own elements before the first warning, each once at most. A feed can have links and an author too */
+const HEAD = ["title", "description", "subtitle", "language", "copyright", "pubDate", "lastBuildDate", "dc:rights", "rights", "id", "updated", "ttl", "generator"];
+/**
+ * What's left of a list without its warnings. None at all is only believed when that's
+ * nothing but the head: a second title or a warning by another name could be one that
+ * isn't understood. Beside others, only what looks like another warning is refused.
+ */
+function checkRest(xml: string, item: string, isEmpty: boolean): void {
+  let rest = isEmpty ? xml : xml.replace(new RegExp(`<((?:[\\w.-]+:)?${item})(?:\\s[^>]*)?>[^]*?</\\1\\s*>`, "gi"), "");
+  if (/&(?:amp;)*(?:lt|#0*60|#x0*3c);|<!\[CDATA\[|<(?:[\w.-]+:)?(?:guid|item|entry|content|alert|info)[\s/>]|urn:oid:/i.test(rest)) throw new Error("another form");
+  if (!isEmpty) return;
+  for (const tag of HEAD) rest = rest.replace(new RegExp(`<${tag}(?:\\s[^>]*)?>[^<]*</${tag}>`, "i"), "");
+  rest = rest.replace(/<author>(?:\s*<(name|uri|email)>[^<]*<\/\1>)*\s*<\/author>/i, "").replace(/<link(?:\s[^>]*)?(?:\/>|>[^<]*<\/link>)/gi, "").replace(/^\s*<\?xml[^>]*\?>/, "").replace(/<\/?(?:rss|channel|feed)(?:\s[^>]*)?>/gi, "");
+  if (rest.trim()) throw new Error("another form");
+}
+
 /** The short list. That there are no warnings is only believed of one that's whole, FMI's, and says when it was made. */
 export function readShort(xml: string): { made: number; items: Unplaced[] } {
   const head = before(xml, "item");
   if (!/<\/rss>\s*$/i.test(xml) || !FMIS.test(texts(head, "title").join())) throw new Error("another form");
   const items = inside(xml, "item").map((item) => ({ id: line(item, "guid"), headline: line(item, "title"), text: line(item, "description") }));
   if (items.some(({ id, headline }) => !id || !headline)) throw new Error("another form");
+  checkRest(xml, "item", !items.length);
   return { made: timeIn(line(head, "pubDate")), items };
 }
 
@@ -219,7 +236,7 @@ function readMessage(entry: string): Omit<Warning, "id"> | undefined {
     to,
     words,
     areas: areas.fi.map((area, i) => {
-      const code = only(inside(area, "geocode").filter((one) => /^(?:ISO 3166-2|FI-kuntanumero)$/i.test(line(one, "valueName"))).map((one) => line(one, "value").toUpperCase()));
+      const code = only(inside(area, "geocode").filter((one) => /^(?:ISO 3166-2|FI-kuntanumero|METAREA)$/i.test(line(one, "valueName"))).map((one) => line(one, "value").toUpperCase()));
       const rings = inside(area, "polygon").map(ringIn);
       if (!rings.length) throw new Error("another form");
       return { names: { fi: names.fi[i]!, sv: names.sv[i]!, en: names.en[i]! }, ...(code && { code }), squares: squaresOf(rings) };
@@ -245,6 +262,7 @@ export function readLong(xml: string): { made: number; ids: string[]; warnings: 
       unread.push({ id, headline: said("title"), text: said("summary") });
     }
   }
+  checkRest(xml, "entry", !ids.length);
   return { made: timeIn(line(start, "updated")), ids, warnings, unread };
 }
 
@@ -268,7 +286,14 @@ export class WarningList {
 
   private async load(): Promise<Warnings> {
     const { gate } = this;
-    const short = await gate.ask(HOSTS.warnings, `${FEED}/rss_en-GB.rss`, (body) => readShort(utf8(body))).catch((err: unknown) => {
+    const read = (body: Uint8Array) => {
+      // Remembered, since it isn't asked for again at once
+      gate.keep(ODD, true, DAY);
+      const list = readShort(utf8(body));
+      gate.keep(ODD, false, DAY);
+      return list;
+    };
+    const short = await gate.ask(HOSTS.warnings, `${FEED}/rss_en-GB.rss`, read).catch((err: unknown) => {
       if (err instanceof Tell) return err;
       throw err;
     });
@@ -276,6 +301,8 @@ export class WarningList {
     if (!(short instanceof Tell) && short.items.every(({ id }) => known?.ids.includes(id))) return joined(short, known);
     try {
       const long = await gate.ask(HOSTS.warnings, `${FEED}/atom_en-GB.xml`, (body) => readLong(utf8(body)));
+      // One list isn't understood, and the other has nothing: that's not enough to say that there are none
+      if (short instanceof Tell && !long.ids.length && gate.known(ODD)) throw short;
       gate.keep(LONG, long, DAY);
       return joined(short instanceof Tell ? { made: long.made } : short, long);
     } catch (err) {
@@ -285,6 +312,8 @@ export class WarningList {
   }
 }
 const LONG = "warnings long";
+/** Whether the last short list that came was one that isn't understood */
+const ODD = "warnings odd";
 
 /** What the short list names, and as much as is known of each. Without a short list, all of the long one */
 function joined({ made, items }: { made: number; items?: Unplaced[] }, long: { ids: string[]; warnings: Warning[]; unread: Unplaced[] } = { ids: [], warnings: [], unread: [] }): Warnings {

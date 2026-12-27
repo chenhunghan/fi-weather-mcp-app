@@ -9,7 +9,14 @@ describe("a municipality", () => {
     for (const [asked, name, codes] of [["tampere", "Tampere", ["837", "FI-11"]], [" TAMMERFORS ", "Tampere", ["837", "FI-11"]], ["A\u030Abo", "Turku", ["853", "FI-19"]], ["Oulu, Finland", "Oulu", ["564", "FI-14"]], ["Utsjoki,suomi", "Utsjoki", ["890", "FI-10"]], ["Mariehamn", "Maarianhamina", ["478", "FI-01"]]] as const) {
       expect(whereIs({ place: asked, latitude: null, longitude: "" })).toMatchObject({ name, codes });
     }
-    expect(whereIs({ place: "Tampere" })).toEqual({ latitude: 61.5, longitude: 23.8, name: "Tampere", codes: ["837", "FI-11"] });
+    expect(whereIs({ place: "Tampere" })).toEqual({ latitude: 61.5, longitude: 23.8, name: "Tampere", codes: ["837", "FI-11"], names: ["Tampere", "Tammerfors", "Pirkanmaa", "Birkaland", "Pirkanmaa"] });
+  });
+  test("can have its region after it, and one that doesn't fit is asked about", () => {
+    for (const [asked, name] of [["Tampere, Pirkanmaa", "Tampere"], ["Helsinki, Uusimaa", "Helsinki"], ["Helsingfors,Nyland", "Helsinki"], ["Tampereella, Pirkanmaalla", "Tampere"], ["Turku, Southwest Finland, Finland", "Turku"], ["Rovaniemi, Lapland", "Rovaniemi"]] as const) expect(whereIs({ place: asked }), asked).toMatchObject({ name });
+    expect(() => whereIs({ place: "Tampere, Lapland" })).toThrow("Tampere is in Pirkanmaa, not in Lapland. Which one is meant? For a village with that name, give its municipality after a comma.");
+    // FMI is asked about a village as before
+    for (const asked of ["Koskela, Oulu", "Koskela, Uusimaa", "Koski, Salo"]) expect(whereIs({ place: asked })).toBe(asked);
+    expect(wholeOf("Lapland, Finland")?.name).toBe("Lapland");
   });
   test("is one of 308, each once, in Finland and in one of the 19 regions", () => {
     expect(MUNICIPALITIES).toHaveLength(308);

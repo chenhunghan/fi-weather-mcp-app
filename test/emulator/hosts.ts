@@ -172,7 +172,11 @@ export class FakeHosts {
   <channel>
     <title>Finnish Meteorological Institute warnings</title>
     <link>https://en.ilmatieteenlaitos.fi/warnings</link>
+    <description>Finnish Meteorological Institute open data (CAP) warnings in effect for the next 0-5 days</description>
+    <language>en-GB</language>
+    <copyright>Copyright Finnish Meteorological Institute. Licensed under Creative Commons BY 4.0</copyright>
     <pubDate>${made}</pubDate>
+    <dc:rights>Copyright Finnish Meteorological Institute. Licensed under Creative Commons BY 4.0</dc:rights>
     ${items.join("\n    ")}
   </channel>
 </rss>
@@ -227,7 +231,7 @@ ${w.areas.map((a) => `          <area>
             <areaDesc>${escaped(a.names[l]!)}</areaDesc>
             ${a.polygon === undefined ? "" : `<polygon>${a.polygon}</polygon>`}
             ${a.code ? `<geocode>
-              <valueName>${a.code.startsWith("FI-") ? "ISO 3166-2" : "FI-kuntanumero"}</valueName>
+              <valueName>${a.code.startsWith("FI-") ? "ISO 3166-2" : a.code.startsWith("B") ? "METAREA" : "FI-kuntanumero"}</valueName>
               <value>${a.code}</value>
             </geocode>` : ""}
           </area>`).join("\n")}
@@ -239,7 +243,18 @@ ${w.areas.map((a) => `          <area>
     return `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en-GB">
   <title>Finnish Meteorological Institute warnings</title>
+  <link rel="related" href="https://en.ilmatieteenlaitos.fi/warnings" hreflang="en-GB" />
+  <link rel="self" href="https://alerts.fmi.fi/cap/feed/atom_en-GB.xml" />
+  <author>
+    <name>Finnish Meteorological Institute</name>
+    <uri>https://en.ilmatieteenlaitos.fi/</uri>
+    <email>cap@example.com</email>
+  </author>
+  <subtitle>Finnish Meteorological Institute open data (CAP) warnings in effect for the next 0-5 days</subtitle>
+  <id>https://alerts.fmi.fi/cap/feed/atom_en-GB.xml</id>
+  <rights>Copyright Finnish Meteorological Institute. Licensed under Creative Commons BY 4.0</rights>
   <updated>${iso(this.made)}</updated>
+  <dc:rights>Copyright Finnish Meteorological Institute. Licensed under Creative Commons BY 4.0</dc:rights>
   ${entries.join("\n  ")}
 </feed>
 `;
