@@ -1,6 +1,6 @@
 {
   "name": "fi-weather-mcp-app",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "MCP server for Finland's weather: ask Claude, ChatGPT or another AI assistant for the Finnish Meteorological Institute's warnings in its own words, the forecast for any municipality or village, and whether the weather is usual for the season. Sää ja säävaroitukset tekoälyavustajalle. Unofficial. Runs on your own computer or your own Cloudflare Worker.",
   "keywords": [
