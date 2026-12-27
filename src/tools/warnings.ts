@@ -1,8 +1,8 @@
 /** FMI's warnings in FMI's words: for a place, a region, a sea or the whole country. Never softened, and "none" only from a list that was read. */
-import { type Area, isIn, type Language, type Unplaced, type Warning, type WarningList, type Warnings } from "../data/warnings.ts";
-import { plain, type Point, type Where, type Whole } from "../places.ts";
+import { type Area, isIn, type Language, type Squares, type Unplaced, type Warning, type WarningList, type Warnings } from "../data/warnings.ts";
+import { kmBetween, plain, type Point, type Where, type Whole } from "../places.ts";
 import { isRead, type Line, type Tried, tried, whole } from "../say.ts";
-import { MOST_CHARACTERS, own } from "../text.ts";
+import { and, MOST_CHARACTERS, own } from "../text.ts";
 import { dateOf, sayTime } from "../when.ts";
 
 export const PAGE: Record<Language, string> = { fi: "https://www.ilmatieteenlaitos.fi/varoitukset", sv: "https://sv.ilmatieteenlaitos.fi/varningar", en: "https://en.ilmatieteenlaitos.fi/warnings" };
@@ -24,16 +24,33 @@ function hits({ codes, names, points }: Target): (area: Area) => boolean {
   return (area) => (area.code !== undefined && codes.includes(area.code)) || Object.values(area.names).some((name) => plainly.has(plain(name))) || points.some((point) => isIn(area.squares, point));
 }
 
+/** So near, a warning for a sea or a big lake is told too. A town's middle is some way from its shore */
+const NEAR_KM = 30;
+/** From a place to the nearest square of an area */
+function kmTo(squares: Squares, point: Point): number {
+  let best = Infinity;
+  for (let i = 0; i < squares.length; i += 3) {
+    const longitude = Math.min(Math.max(point.longitude, squares[i + 1]! / 10), squares[i + 2]! / 10);
+    best = Math.min(best, kmBetween(point, { latitude: squares[i]! / 10, longitude }));
+  }
+  return best;
+}
+
 export interface Found {
   /** Those that hold there and haven't ended, the worst first */
   here: { warning: Warning; areas: Area[] }[];
+  /** For a sea or a big lake close by, with those of its areas */
+  near: { warning: Warning; areas: Area[] }[];
   elsewhere: Warning[];
   unplaced: Unplaced[];
 }
 export function find({ warnings, unplaced }: Warnings, now: number, target?: Target): Found {
   const isHit = target ? hits(target) : () => true;
   const all = warnings.filter(({ to }) => to > now).sort(byWeight).map((warning) => ({ warning, areas: warning.areas.filter(isHit) }));
-  return { here: all.filter(({ areas }) => areas.length), elsewhere: all.filter(({ areas }) => !areas.length).map(({ warning }) => warning), unplaced };
+  // Whoever asks about a sea gets that sea
+  const points = target && (target.codes.length || !target.names.length) ? target.points : [];
+  const others = all.filter(({ areas }) => !areas.length).map(({ warning }) => ({ warning, areas: warning.isAtSea ? warning.areas.filter((area) => points.some((point) => kmTo(area.squares, point) <= NEAR_KM)) : [] }));
+  return { here: all.filter(({ areas }) => areas.length), near: others.filter(({ areas }) => areas.length), elsewhere: others.filter(({ areas }) => !areas.length).map(({ warning }) => warning), unplaced };
 }
 
 function sayWarning({ warning, areas }: Found["here"][number], language: Language, now: number): string {
@@ -69,6 +86,16 @@ function sayLost({ unplaced }: Found, list: string, language: Language, room: nu
   return [head, ...fit(unplaced.map(({ headline, text }) => ({ long: own(`${headline}. ${text}`), short: own(headline) })), room - head.length, language)];
 }
 
+/** Their headlines, or when there's no room only for which waters */
+function sayNear({ near }: Found, language: Language): Line {
+  if (!near.length) return undefined;
+  const [names, headlines] = [[...new Set(near.flatMap(({ areas }) => areas.map((area) => area.names[language])))], [...new Set(near.map(({ warning }) => own(warning.words[language].headline)))].join("; ")];
+  return `At sea or on a big lake within ${NEAR_KM} km there ${near.length === 1 ? "is 1 warning" : `are ${near.length} warnings`}: ${headlines.length <= FOR_NEAR ? headlines : `for ${and(names)}`}. Ask for “${names[0]}” for the whole.`;
+}
+const FOR_NEAR = 500;
+/** "None" is about the place only */
+const sayNone = ({ near }: Found, place: string, list: string): string => `No FMI warning for ${place}${near.length ? " itself" : ""}, by ${list}.`;
+
 export const sayUnread = (why: string, language: Language): string => `WARNINGS COULDN'T BE READ. ${NOT_NONE} Look at ${PAGE[language]}. ${why}`;
 /** When FMI made its list. Alike for everybody, so it shows nothing of who asked */
 const listOf = ({ value }: { value: Warnings }, now: number): string => `FMI's list of ${sayTime(value.made, dateOf(now))}`;
@@ -87,7 +114,8 @@ export function sayHere(read: Tried<Warnings>, where: Where, language: Language,
     isCut([...said, ...lost]) && "Ask for this place's warnings alone to have more of them whole.",
     ...lost,
     // One that nobody could place makes "none" a guess
-    !n && !lost.length && `No FMI warning for ${where.name}, by ${list}.`,
+    !n && !lost.length && sayNone(found, where.name, list),
+    sayNear(found, language),
     sayOld(read),
   ];
 }
@@ -100,13 +128,14 @@ export async function warningsTool(list: WarningList, now: () => number, languag
   const [n, of] = [found.here.length, listOf(read, at)];
   const place = where ? where.name : "Finland";
   const old = sayOld(read);
-  const head = n ? `${n} warning${n === 1 ? "" : "s"} for ${place} by ${of}, ${n === 1 ? "" : "the worst first, "}in FMI's words:` : found.unplaced.length ? undefined : `No FMI warning for ${place}, by ${of}.`;
+  const head = n ? `${n} warning${n === 1 ? "" : "s"} for ${place} by ${of}, ${n === 1 ? "" : "the worst first, "}in FMI's words:` : found.unplaced.length ? undefined : sayNone(found, place, of);
+  const near = sayNear(found, language);
   const last = `FMI warns up to 5 days ahead. Source: Finnish Meteorological Institute, CC BY 4.0, ${PAGE[language]}`;
-  const room = MOST_CHARACTERS - (head?.length ?? 0) - (old ? old.length : 0) - last.length - 200;
+  const room = MOST_CHARACTERS - (head?.length ?? 0) - (old ? old.length : 0) - (near ? near.length : 0) - last.length - 200;
   const lost = sayLost(found, of, language, n ? room / 2 : room);
   const said = sayFound(found, language, at, room - lost.join("\n").length);
   const cut = isCut([...said, ...lost]) && "NOT ALL is told of each: ask about one place, region or sea for the whole.";
-  const body = [head, old, cut, ...said, ...lost];
+  const body = [head, old, cut, ...said, ...lost, near];
   // Of what holds elsewhere, only what's worse than yellow is named, as far as there's room
   const others = `Elsewhere in Finland and at sea: ${found.elsewhere.length} more`;
   const worse = [...new Set(found.elsewhere.filter(({ color }) => color !== "yellow").map(({ words }) => own(words[language].headline)))];
