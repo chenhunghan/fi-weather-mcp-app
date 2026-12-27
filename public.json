@@ -11,7 +11,7 @@
   },
   "about": {
     "en": "Tells the weather in any municipality or village in Finland, from the open data of the Finnish Meteorological Institute (FMI): first the warnings, in FMI's own words, then what changes soon, the coming days, and what other weather models show. It also compares the weather with what was usual in 1991–2020, and says how deep the snow is. It's no warning service: it looks when you ask. In danger, call 112. FMI didn't make, check or approve it.",
-    "fi": "Kertoo Ilmatieteen laitoksen avoimen datan perusteella, millainen sää on missä tahansa Suomen kunnassa tai kylässä: ensin varoitukset laitoksen omin sanoin, sitten lähiajan muutokset, tulevien päivien sään ja sen, mitä muut ennustemallit näyttävät. Vertaa säätä myös vuosien 1991–2020 keskiarvoihin ja kertoo lumen syvyyden. Tämä ei ole varoituspalvelu, vaan tiedot haetaan, kun kysyt. Soita hätätilanteessa 112. Ilmatieteen laitos ei ole tehnyt, tarkistanut tai hyväksynyt tätä."
+    "fi": "Kertoo Ilmatieteen laitoksen avoimen datan perusteella, millainen sää on missä tahansa Suomen kunnassa tai kylässä: ensin varoitukset laitoksen omin sanoin, sitten lähiajan muutokset, tulevat päivät ja sen, mitä muut ennustemallit näyttävät. Vertaa säätä myös vuosien 1991–2020 keskiarvoihin ja kertoo lumen syvyyden. Tämä ei ole varoituspalvelu, vaan tiedot haetaan, kun kysyt. Soita hätätilanteessa 112. Ilmatieteen laitos ei ole tehnyt, tarkistanut tai hyväksynyt tätä."
   },
   "examples": {
     "en": [
