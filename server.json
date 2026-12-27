@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.chenhunghan/fi-weather-mcp-app",
+  "title": "Weather in Finland (unofficial, self-hosted)",
+  "description": "Unofficial: Finland's weather warnings, forecasts and what's usual, from FMI. You run it.",
+  "repository": {
+    "url": "https://github.com/chenhunghan/fi-weather-mcp-app",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/chenhunghan/fi-weather-mcp-app#readme",
+  "version": "0.0.0"
+}
