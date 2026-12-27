@@ -32,6 +32,7 @@ export interface FakeWarning {
   isAtSea?: boolean;
   areas: { names: [string, string, string]; code?: string; polygon?: string }[];
   type?: string;
+  status?: string;
 }
 export interface Heard {
   method: string;
@@ -185,12 +186,20 @@ export class FakeHosts {
     <content type="text/xml">
       <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
         <identifier>${this.idOf(i)}</identifier>
+        <sender>urn:oid:2.49.0.0.246.0</sender>
         <sent>${iso(this.made)}</sent>
-        <status>Actual</status>
+        <status>${w.status ?? "Actual"}</status>
         <msgType>${w.type ?? "Update"}</msgType>
+        <scope>Public</scope>
+        <code>profile:cap:https://alerts.fmi.fi/cap/profile/v1.1.0</code>
+        <references>urn:oid:2.49.0.0.246.0,${this.idOf(i)}.0,${iso(this.made - HOUR)}</references>
 ${NAMES.map(([language, event, sender], l) => `        <info>
           <language>${language}</language>
+          <category>Met</category>
           <event>${event}</event>
+          <urgency>Future</urgency>
+          <severity>Moderate</severity>
+          <certainty>Possible</certainty>
           <eventCode>
             <valueName>profile:cap:https://alerts.fmi.fi/cap/profile/v1.1.0</valueName>
             <value>${w.isAtSea ? "seaWind" : "trafficWeather"}</value>
@@ -200,6 +209,12 @@ ${NAMES.map(([language, event, sender], l) => `        <info>
           <senderName>${sender}</senderName>
           <headline>${escaped(w.headlines[l]!)}</headline>
           <description>${escaped(w.texts[l]!)}</description>
+          <web>https://www.ilmatieteenlaitos.fi/varoitukset</web>
+          <contact>https://www.ilmatieteenlaitos.fi/yhteystiedot</contact>
+          <parameter>
+            <valueName>eventCause</valueName>
+            <value>snow</value>
+          </parameter>
           <parameter>
             <valueName>color</valueName>
             <value>${w.color}</value>

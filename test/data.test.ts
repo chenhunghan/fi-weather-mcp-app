@@ -100,10 +100,31 @@ describe("the lists of warnings", () => {
     expect(unread[0]).toMatchObject({ headline: hosts.warnings[1]!.headlines[2], text: hosts.warnings[1]!.texts[2] });
     for (const wrong of [without(hosts.long(), "</feed>"), without(hosts.long(), "</entry>"), ""]) expect(() => readLong(wrong)).toThrow();
   });
-  test("a cancelled one isn't one", () => {
-    hosts.warnings = [warning({ type: "Cancel" }), warning()];
+  test("a cancelled one, and one that says it isn't for real, isn't one, and any other status or type is told as unread", () => {
+    const kinds = [{ type: "Cancel" }, { type: "CANCEL" }, { status: "Test" }, { status: "exercise" }, { status: "Draft" }, { status: "System" }, { status: "ACTUAL" }, { type: "Alert" }, { status: "Real" }, { status: "" }, { type: "Ack" }, { type: "" }];
+    hosts.warnings = kinds.map((kind) => warning(kind));
     const { warnings, unread, ids } = readLong(hosts.long());
-    expect([warnings.map(({ id }) => id), unread]).toEqual([[ids[1]], []]);
+    expect([warnings, unread].map((all) => all.map(({ id }) => ids.indexOf(id)))).toEqual([[6, 7], [8, 9, 10, 11]]);
+  });
+  test("a warning is read the same with attributes in its tags and in other cases, and what contradicts itself is told as unread", () => {
+    hosts.warnings = [warning({ color: "red" })];
+    const long = hosts.long();
+    const [plain] = readLong(long).warnings;
+    const readsAs = (xml: string) => (expect(xml).not.toBe(long), readLong(xml));
+    for (const tag of ["status", "msgType", "info", "language", "onset", "expires", "headline", "area", "polygon", "geocode", "value", "alert", "entry"]) {
+      expect(readsAs(long.replaceAll(`<${tag}>`, `<${tag} a="b">`).replaceAll(`<${tag} xml`, `<${tag} a="b" xml`)).warnings, tag).toEqual([plain]);
+      expect(readsAs(long.replaceAll(`<${tag}>`, `<${tag.toUpperCase()}>`).replaceAll(`<${tag} xml`, `<${tag.toUpperCase()} xml`).replaceAll(`</${tag}>`, `</${tag.toUpperCase()}>`)).warnings, tag).toEqual([plain]);
+    }
+    // Two parts in one language: neither may hide the other
+    const infos = long.replace("sv-FI", "en-GB");
+    for (const xml of [infos, long.replace("<expires>", "<expires>2026-01-01T00:00:00+02:00</expires><expires>"), long.replace(/<onset>.*?<\/onset>/g, "<onset>2027-01-14T06:00:00+02:00</onset>"), long.replaceAll("+02:00</expires>", "</expires>"), long.replace(/<polygon>/g, "<polygon>1,2 "),
+      long.replace("<expires>", "<expires>2027-01-15T00:00:00+02:00</expires><expires>"),
+      // An area less in one language, one without a name, a headline too few, another message beside it, and two colours
+      long.replace(/(<language>sv-FI[^]*?)<area>[^]*?<\/area>/, "$1"), long.replace(/<areaDesc>[^<]*/, "<areaDesc>"), long.replace(/<headline>[^<]*/, "<headline>"), long.replace(/<alert[^]*<\/alert>/, "$&$&"), long.replace("<value>red</value>", "<value>yellow</value>"),
+    ]) {
+      const { warnings, unread } = readsAs(xml);
+      expect([warnings.length, unread.length]).toEqual([0, 1]);
+    }
   });
 });
 
