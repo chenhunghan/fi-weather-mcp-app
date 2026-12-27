@@ -98,7 +98,7 @@ describe("the lists of warnings", () => {
     const { warnings, unread, ids } = readLong(hosts.long());
     expect([warnings.length, unread.map(({ id }) => id)]).toEqual([1, ids.slice(1)]);
     expect(unread[0]).toMatchObject({ headline: hosts.warnings[1]!.headlines[2], text: hosts.warnings[1]!.texts[2] });
-    for (const wrong of [without(hosts.long(), "</feed>"), without(hosts.long(), "</entry>"), ""]) expect(() => readLong(wrong)).toThrow();
+    for (const wrong of [hosts.long().replace("Finnish Meteorological Institute warnings", "Welcome"), without(hosts.long(), "</feed>"), without(hosts.long(), "</entry>"), ""]) expect(() => readLong(wrong)).toThrow();
   });
   test("a cancelled one, and one that says it isn't for real, isn't one, and any other status or type is told as unread", () => {
     const kinds = [{ type: "Cancel" }, { type: "CANCEL" }, { status: "Test" }, { status: "exercise" }, { status: "Draft" }, { status: "System" }, { status: "ACTUAL" }, { type: "Alert" }, { status: "Real" }, { status: "" }, { type: "Ack" }, { type: "" }];
