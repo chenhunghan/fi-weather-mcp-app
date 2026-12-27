@@ -136,6 +136,8 @@ describe("the lists of warnings", () => {
     const infos = long.replace("sv-FI", "en-GB");
     for (const xml of [infos, long.replace("<expires>", "<expires>2026-01-01T00:00:00+02:00</expires><expires>"), long.replace(/<onset>.*?<\/onset>/g, "<onset>2027-01-14T06:00:00+02:00</onset>"), long.replaceAll("+02:00</expires>", "</expires>"), long.replace(/<polygon>/g, "<polygon>1,2 "),
       long.replace("<expires>", "<expires>2027-01-15T00:00:00+02:00</expires><expires>"),
+      // A second outline that never ends
+      long.replace("</polygon>", "</polygon><polygon>61,28 61,29 62,29 61,28"),
       // An area less in one language, one without a name, a headline too few, another message beside it, and two colours
       long.replace(/(<language>sv-FI[^]*?)<area>[^]*?<\/area>/, "$1"), long.replace(/<areaDesc>[^<]*/, "<areaDesc>"), long.replace(/<headline>[^<]*/, "<headline>"), long.replace(/<alert[^]*<\/alert>/, "$&$&"), long.replace("<value>red</value>", "<value>yellow</value>"),
     ]) {
