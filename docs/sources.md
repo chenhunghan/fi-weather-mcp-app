@@ -1,6 +1,6 @@
 # The sources
 
-What was seen on 27 December 2026, with an honest `User-Agent`, without signing in and without cookies, in about 30 requests. It was a mild winter's day with 18 warnings. Nothing was seen in summer, or from a server on Cloudflare.
+What was seen on 27 December 2026, with an honest `User-Agent`, without signing in and without cookies, in about 40 requests. It was a mild winter's day with 18 warnings. Nothing was seen in summer, or from a server on Cloudflare.
 
 Everything is the Finnish Meteorological Institute's (FMI) open data, [CC BY 4.0](https://en.ilmatieteenlaitos.fi/open-data-licence). ECMWF's forecast comes through it too.
 
@@ -15,7 +15,7 @@ FMI's [documentation](https://en.ilmatieteenlaitos.fi/open-data-manual) allows 2
 `https://alerts.fmi.fi/cap/feed/`, made anew by FMI at each change, about 8 to 10 times that day.
 
 - `rss_en-GB.rss`, 13 kB: each warning's headline and text in English, and its number (`guid`). No areas.
-- `atom_en-GB.xml`, 2.3 MB, 0.3 MB packed: each warning's whole CAP message, in Finnish, Swedish and English, with the areas as outlines. It was made 14 seconds after the short list.
+- `atom_en-GB.xml`, 2.3 MB, 0.75 MB packed: each warning's whole CAP message, in Finnish, Swedish and English, with the areas as outlines. It was made 14 seconds after the short list.
 - Every warning gets a new number at each change, so the long list has to be read again as a whole. Reading it takes 13 to 23 ms, which is more than a handler on Cloudflare's free plan has (10 ms), so the Durable Object does that.
 - An area has FMI's name in three languages and mostly a code: `ISO 3166-2` for a region ("FI-14"), `FI-kuntanumero` for a municipality ("241"), `METAREA` for a sea. "Southern Lake Saimaa" had none. One warning can name regions and municipalities together.
 - Colours: yellow and orange were seen. An unknown one is told as unknown, and before the others.
