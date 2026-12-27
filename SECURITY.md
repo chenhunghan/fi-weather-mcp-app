@@ -1,6 +1,6 @@
 # Security
 
-What this program protects, and what it can't, on [your own computer](#on-your-own-computer) and [on Cloudflare](#on-cloudflare).
+What this program protects, and what it can't, on [your own computer](#on-your-own-computer) and [on Cloudflare](#on-cloudflare), and what's different on [a public server](#the-public-server).
 
 ## Reporting a problem
 
@@ -61,6 +61,20 @@ The program has no address of its own: only the assistant that started it can ta
 - Cloudflare's logs are off for this Worker, and it writes nothing to them.
 
 **Updates.** With the update workflow, your server takes each new release of this repository. Whoever controls the repository can change what your server does.
+
+## The public server
+
+The code also has a second server, for everybody and without a sign-in (`src/public`). It's no part of your own copy, and no setting opens yours. What's different there:
+
+- **Anybody can ask it.** It has no PIN and no key, it knows nobody, and it gives everyone the same answers.
+- **What it keeps isn't encrypted.** It's in a Durable Object inside the EU, as in the table above. A forecast is kept under its rounded coordinates, an area of about 5 by 11 km, and a village's place under its name, for 12 hours. So whoever runs the server can see which areas and villages somebody asked about, and when each was last looked up, but not who asked.
+- **Others can find out that somebody asked about an area lately, but never who.** Whoever has used up its own share of the forecasts still gets what's there already. Finland has about 6,000 such areas. An answer says of a forecast that it was read at most an hour ago, or at most 12, and never at what time. When a place's forecast failed, it says that it's asked again within 20 minutes, and not when.
+- **It doesn't write down who asks.** To count requests it has internet addresses in memory only, for up to an hour. One address gets 200 requests a minute. All together get 1,000 an hour, and one address at most half of what the others have left of them. IPv6 addresses that begin with the same 48 bits count as one.
+- **It writes down when one of 64 groups of addresses made it ask for a forecast or a model,** so that one caller gets at most half of what the others have left of an hour's requests. That counts for an hour, and is deleted within two, or later if nobody asks for anything new. Together with the time of a reading it shows which group that area was looked up for, and not who. For warnings and measurements nothing is written down, because they're the same for everybody.
+- **It asks for forecasts more often than your own does:** at most 180 times an hour, and 120 times for the models. The other limits are the same.
+- **The counts of requests begin anew when its object ends,** which Cloudflare does after some seconds without a request, and at each deployment. The counts of what FMI was asked don't.
+- **The limits aren't a protection against a flood.** A refused request costs a part of the day too, so whoever runs one has to set a limit in front of it, at Cloudflare (`wrangler.public.jsonc`). That one stops only an address that asks very often within seconds. Against slow requests from several addresses there's only the half share: a few leave enough for the others, but about a dozen can use up most of an hour. When it's the server's own hour, everybody else is refused for the rest of it. When it's the forecasts', they're missing for places that nobody asked about before, and the rest is there. When it's the models', only the comparison is missing.
+- **Another website can't ask it through your browser:** it takes only JSON, and gives no other site leave to send that.
 
 ## Text from the sources
 

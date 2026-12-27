@@ -96,6 +96,16 @@ For another assistant, add a local (stdio) MCP server there, with the command `n
 
 **To delete it,** run `node dist/index.js reset` in the folder, which deletes what it kept. Then remove the server from your assistant, and delete the folder.
 
+## A server for everybody
+
+The code also has a public server, which anyone can use without a PIN. Your own copy isn't one, and no setting makes it one. What's different there:
+
+- There's nothing to sign in to and nothing to set.
+- Everybody shares its limits, so in a busy hour the forecast can be missing for a place that nobody has asked about yet. The warnings and the measurements are the same for everyone, so they're there for everyone.
+- What it keeps isn't encrypted. It doesn't keep who asks, but others can find out that somebody asked about an area lately: [SECURITY.md](SECURITY.md#the-public-server).
+
+How to run one is in [wrangler.public.jsonc](wrangler.public.jsonc).
+
 ## Who learns what
 
 - **FMI learns roughly where** somebody asks about, to an area of about 5 by 11 km, and nothing about who asks or why. That's so for a forecast, for what's usual, and for the warnings of a village or of coordinates. A village's name is sent to it too. It learns no place from a question about the warnings of a municipality, a region, a sea or the whole country, and the measurements are always read for the whole country.
