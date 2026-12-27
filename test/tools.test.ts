@@ -289,6 +289,7 @@ describe("the forecast says first what changes", () => {
     ["no heat at 25", from(4, 5, { Temperature: 25 }, { Temperature: 24.8 }), "Ahead: no rain or snow before Wed 13 Jan 08:00."],
     // However little it is, and before all else
     ["freezing rain", from(30, 31, { Precipitation1h: 0.04, PrecipitationForm: 5 }), "Ahead: FREEZING RAIN from about Tue 12 Jan 13:00."],
+    ["freezing rain after other news", from(30, 31, { Precipitation1h: 0.04, PrecipitationForm: 5, Temperature: 1 }, { ProbabilityThunderstorm: 60 }), "Ahead: FREEZING RAIN from about Tue 12 Jan 13:00; thunder is possible from about 09:00; thaw from about Tue 12 Jan 14:00."],
     ["freezing drizzle", from(30, 31, { Precipitation1h: 0.04, PrecipitationForm: 4 }), "Ahead: FREEZING DRIZZLE from about Tue 12 Jan 13:00."],
   ])("%s", async (_, edited, said) => {
     expect(await changes(edited)).toBe(said);
