@@ -10,18 +10,18 @@
     "fi": "Suomen sää: Ilmatieteen laitoksen varoitukset, ennusteet ja se, onko sää tavanomainen."
   },
   "about": {
-    "en": "Tells the weather in any municipality or village in Finland, from the open data of the Finnish Meteorological Institute (FMI): first the warnings, in FMI's own words, then what changes soon, the coming days, and how sure the forecast is. It also compares the weather with what was usual in 1991–2020, and says how deep the snow is. It's no warning service: it looks when you ask. In danger, call 112. FMI didn't make, check or approve it.",
-    "fi": "Kertoo sään missä tahansa Suomen kunnassa tai kylässä Ilmatieteen laitoksen avoimesta datasta: ensin varoitukset laitoksen omin sanoin, sitten lähiajan muutokset, tulevat päivät ja ennusteen varmuuden. Vertaa säätä myös vuosien 1991–2020 keskiarvoihin ja kertoo lumen syvyyden. Tämä ei ole varoituspalvelu, vaan tiedot haetaan, kun kysyt. Soita hätätilanteessa 112. Ilmatieteen laitos ei ole tehnyt, tarkistanut tai hyväksynyt tätä."
+    "en": "Tells the weather in any municipality or village in Finland, from the open data of the Finnish Meteorological Institute (FMI): first the warnings, in FMI's own words, then what changes soon, the coming days, and what other weather models show. It also compares the weather with what was usual in 1991–2020, and says how deep the snow is. It's no warning service: it looks when you ask. In danger, call 112. FMI didn't make, check or approve it.",
+    "fi": "Kertoo Ilmatieteen laitoksen avoimen datan perusteella, millainen sää on missä tahansa Suomen kunnassa tai kylässä: ensin varoitukset laitoksen omin sanoin, sitten lähiajan muutokset, tulevien päivien sään ja sen, mitä muut ennustemallit näyttävät. Vertaa säätä myös vuosien 1991–2020 keskiarvoihin ja kertoo lumen syvyyden. Tämä ei ole varoituspalvelu, vaan tiedot haetaan, kun kysyt. Soita hätätilanteessa 112. Ilmatieteen laitos ei ole tehnyt, tarkistanut tai hyväksynyt tätä."
   },
   "examples": {
     "en": [
-      "What's the weather in Tampere this week, and how sure is it?",
+      "What's the weather in Tampere this week, and do the models show the same?",
       "Are there any weather warnings for Lapland?",
       "When does the rain begin in Oulu tomorrow?",
       "Is this much snow usual for the time of year in Utsjoki?"
     ],
     "fi": [
-      "Millainen sää Tampereella on tällä viikolla, ja kuinka varma ennuste on?",
+      "Millainen sää Tampereella on tällä viikolla, ja näyttävätkö ennustemallit samaa?",
       "Onko Lapissa voimassa säävaroituksia?",
       "Milloin sade alkaa huomenna Oulussa?",
       "Onko Utsjoella tähän aikaan vuodesta yleensä näin paljon lunta?"
@@ -39,7 +39,7 @@
       },
       {
         "q": "How sure is the weather forecast?",
-        "a": "The forecast is the one that the institute's meteorologists edit. Beside it, the answer looks at two models, MEPS for about two days and the European ECMWF, and says when they differ much."
+        "a": "The forecast is the one that the institute's meteorologists edit. The answer compares its temperature and rain with two models, MEPS for about two days and the European ECMWF, and says when they differ much. That they show the same doesn't make it sure, because the forecast may itself be made from them."
       },
       {
         "q": "What does no weather warning mean?",
@@ -57,7 +57,7 @@
       },
       {
         "q": "Kuinka varma sääennuste on?",
-        "a": "Ennuste on se, jota Ilmatieteen laitoksen meteorologit muokkaavat. Sitä verrataan kahteen malliin: MEPS-malliin noin kahden päivän ajalta ja eurooppalaiseen ECMWF-malliin. Vastaus kertoo, jos ne eroavat paljon toisistaan."
+        "a": "Ennuste on Ilmatieteen laitoksen meteorologien viimeistelemä. Vastaus vertaa sen lämpötilaa ja sadetta kahteen malliin, MEPS-malliin noin kahden päivän ajalta ja eurooppalaiseen ECMWF-malliin, ja kertoo, jos ne eroavat siitä paljon. Vaikka ne näyttäisivät samaa, ennuste ei ole varma, sillä se voi itsekin perustua näihin malleihin."
       },
       {
         "q": "Mitä tarkoittaa, ettei säävaroituksia ole?",
@@ -71,8 +71,8 @@
       "name": "Ilmatieteen laitos, säävaroitukset",
       "url": "https://www.ilmatieteenlaitos.fi/varoitukset",
       "covers": {
-        "en": "The warnings for the next 0 to 5 days, for land, seas and big lakes",
-        "fi": "Varoitukset 0–5 päiväksi eteenpäin maa-alueille, merille ja suurille järville"
+        "en": "The warnings for up to 5 days ahead, for land, seas and big lakes",
+        "fi": "Varoitukset enintään viideksi päiväksi eteenpäin maa-alueille, merille ja suurille järville"
       },
       "licence": {
         "en": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
@@ -84,7 +84,7 @@
       "url": "https://www.ilmatieteenlaitos.fi/avoin-data",
       "covers": {
         "en": "The forecast that its meteorologists edit, the models MEPS and ECMWF, what its stations have measured, and the means of 1991–2020",
-        "fi": "Meteorologien muokkaama ennuste, MEPS- ja ECMWF-mallit, havaintoasemien mittaukset sekä vuosien 1991–2020 keskiarvot"
+        "fi": "Meteorologien viimeistelemä ennuste, MEPS- ja ECMWF-mallit, havaintoasemien mittaukset sekä vuosien 1991–2020 keskiarvot"
       },
       "licence": {
         "en": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
@@ -93,8 +93,8 @@
     }
   ],
   "limits": {
-    "en": "Free, without an account, and shared by everyone. One internet address or network gets up to 200 requests a minute. All together get 1,000 an hour, and one gets at most half of what the others have left of them. Forecasts are read at most 240 times an hour, so in a busy hour one can be missing for a place that nobody has asked about yet. Warnings are the same for everyone, and are read again after 5 minutes, measurements after 10, a forecast after an hour, and the models after 6.",
-    "fi": "Maksuton, ilman tunnuksia ja kaikille yhteinen. Yhdestä IP-osoitteesta tai verkosta voi tehdä enintään 200 pyyntöä minuutissa. Kaikista yhteensä niitä voi tehdä enintään 1 000 tunnissa, ja yhdestä enintään puolet siitä, mitä muilta on jäänyt käyttämättä. Ennusteita haetaan enintään 240 kertaa tunnissa, joten ruuhka-aikana ennuste voi puuttua paikasta, josta kukaan ei ole vielä kysynyt. Varoitukset haetaan uudelleen 5 minuutin, mittaukset 10 minuutin, ennuste tunnin ja mallit 6 tunnin kuluttua."
+    "en": "Free, without an account, and shared by everyone. One internet address or network gets up to 200 requests a minute. All together get 1,000 an hour, and one gets at most half of what the others have left of them. Forecasts are read at most 180 times an hour, and the models that they're compared with 120 times, so in a busy hour one can be missing for a place that nobody has asked about yet. Warnings are the same for everyone, and are read again after 5 minutes, measurements after 10, a forecast after an hour, and the models after 6.",
+    "fi": "Maksuton, ilman tunnuksia ja kaikille yhteinen. Yhdestä IP-osoitteesta tai verkosta voi tehdä enintään 200 pyyntöä minuutissa. Kaikista yhteensä niitä voi tehdä enintään 1 000 tunnissa, ja yhdestä enintään puolet siitä, mitä muilta on jäänyt käyttämättä. Ennusteita haetaan enintään 180 kertaa tunnissa ja vertailumalleja 120 kertaa, joten ruuhka-aikana ennuste voi puuttua paikasta, josta kukaan ei ole vielä kysynyt. Varoitukset haetaan uudelleen 5 minuutin, mittaukset 10 minuutin, ennuste tunnin ja mallit 6 tunnin kuluttua."
   },
   "cannot": {
     "en": [
@@ -110,10 +110,10 @@
       "Varoittaa oma-aloitteisesti: tiedot haetaan, kun avustajasi kysyy",
       "Korvata viranomaisia: soita hätätilanteessa 112",
       "Päätellä, ettei varoituksia ole, jos niitä ei saatu luettua",
-      "Kertoa säätä Suomen ulkopuolelta",
-      "Kertoa säätä juuri sinun kadullasi: ennuste koskee noin 5 × 11 kilometrin aluetta",
+      "Kertoa säästä Suomen ulkopuolella",
+      "Kertoa säästä juuri sinun kadullasi: ennuste koskee noin 5 × 11 kilometrin aluetta",
       "Kertoa ajokelistä, revontulista tai meriveden korkeudesta",
-      "Muistaa paikkojasi: sen tekee avustajasi"
+      "Muistaa paikkojasi: avustajasi muistaa ne"
     ]
   },
   "check": {

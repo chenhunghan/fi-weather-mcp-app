@@ -31,7 +31,6 @@
 import { gridOf, type Point } from "../places.ts";
 import { Tell } from "../tell.ts";
 import { decode, tidy } from "../text.ts";
-import { between } from "./coverage.ts";
 import { type Gate, HOSTS, type Read, utf8 } from "./gate.ts";
 
 export const LANGUAGES = ["fi", "sv", "en"] as const;
@@ -125,30 +124,49 @@ export function isIn(squares: Squares, { latitude, longitude }: Point): boolean 
 
 // The two lists
 
-/** Everything between two marks, one after the other */
-function* parts(xml: string, start: string, end: string): Generator<string> {
-  for (let at = xml.indexOf(start); at >= 0; ) {
-    const to = xml.indexOf(end, at);
-    const part = to < 0 ? "" : xml.slice(at, to);
-    // One without its end would hide the next one
-    if (!part || part.includes(start, start.length)) throw new Error("it broke off");
-    yield part;
-    at = xml.indexOf(start, to);
+/** What's inside each of these elements, however its tag is written. One without its end, or with another one in it, would hide a warning: that's a failure */
+function inside(xml: string, tag: string): string[] {
+  const all: string[] = [];
+  let from = -1;
+  for (const mark of xml.matchAll(new RegExp(`<(/?)(?:[\\w.-]+:)?${tag}(?:[\\s/][^>]*)?>`, "gi"))) {
+    const isEnd = mark[1] === "/";
+    if (isEnd !== from >= 0) throw new Error("it broke off");
+    if (isEnd) all.push(xml.slice(from, mark.index));
+    from = isEnd ? -1 : mark.index + mark[0].length;
   }
+  if (from >= 0) throw new Error("it broke off");
+  return all;
 }
-const line = (xml: string, tag: string): string => tidy(decode((between(xml, `<${tag}>`, `</${tag}>`) ?? "").replace(/<!\[CDATA\[|\]\]>/g, "")));
+/** All before the first of these */
+const before = (xml: string, tag: string): string => xml.slice(0, xml.search(new RegExp(`<(?:[\\w.-]+:)?${tag}[\\s/>]`, "i")) >>> 0);
+/** One text. Two that differ contradict each other, and nobody knows which one holds */
+function only(texts: string[]): string {
+  const [text = "", ...others] = new Set(texts);
+  if (others.length) throw new Error("it contradicts itself");
+  return text;
+}
+const texts = (xml: string, tag: string): string[] => inside(xml, tag).map((text) => tidy(decode(text.replace(/<!\[CDATA\[|\]\]>/g, ""))));
+const line = (xml: string, tag: string): string => only(texts(xml, tag));
 function timeIn(text: string): number {
   const at = Date.parse(text);
   if (Number.isNaN(at)) throw new Error("another form");
   return at;
 }
+/** As CAP writes them, with the hours from UTC: without these it would be another time on another computer */
+function capTime(text: string): number {
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/i.test(text)) throw new Error("another form");
+  return timeIn(text.toUpperCase());
+}
+/** The head of a list, which says whose it is and when it was made */
+const FMIS = /Meteorolog|Ilmatieteen/i;
 
 /** The short list. That there are no warnings is only believed of one that's whole, FMI's, and says when it was made. */
 export function readShort(xml: string): { made: number; items: Unplaced[] } {
-  if (!/<\/rss>\s*$/.test(xml) || !/<title>[^<]*(?:Meteorolog|Ilmatieteen)/.test(xml)) throw new Error("another form");
-  const items = [...parts(xml, "<item>", "</item>")].map((item) => ({ id: (between(item, "<guid", "</guid>") ?? "").replace(/^[^>]*>/, "").trim(), headline: line(item, "title"), text: line(item, "description") }));
+  const head = before(xml, "item");
+  if (!/<\/rss>\s*$/i.test(xml) || !FMIS.test(texts(head, "title").join())) throw new Error("another form");
+  const items = inside(xml, "item").map((item) => ({ id: line(item, "guid"), headline: line(item, "title"), text: line(item, "description") }));
   if (items.some(({ id, headline }) => !id || !headline)) throw new Error("another form");
-  return { made: timeIn(line(xml.slice(0, xml.indexOf("<item>") >>> 0), "pubDate")), items };
+  return { made: timeIn(line(head, "pubDate")), items };
 }
 
 function ringIn(polygon: string): Point[] {
@@ -156,37 +174,53 @@ function ringIn(polygon: string): Point[] {
     const comma = pair.indexOf(",");
     return { latitude: Number(pair.slice(0, comma)), longitude: Number(pair.slice(comma + 1)) };
   });
-  if (ring.length < 3 || ring.some((p) => !(Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180))) throw new Error("another form");
+  // Around Finland and its seas. Anywhere else it would hold for nobody
+  if (ring.length < 3 || ring.some((p) => !(p.latitude > 55 && p.latitude < 73 && p.longitude > 13 && p.longitude < 37))) throw new Error("another form");
   return ring;
 }
 
-function readMessage(alert: string): Warning | undefined {
-  if (line(alert, "status") !== "Actual" || line(alert, "msgType") === "Cancel") return undefined;
+/** By CAP, what's not meant for real. Only these words, and a cancellation, leave a message out. Any other one, or none, is told as unread */
+const NOT_REAL = ["test", "exercise", "draft", "system"];
+/** Undefined when it's no warning by its own word */
+function readMessage(entry: string): Omit<Warning, "id"> | undefined {
+  const [alert, ...more] = inside(entry, "alert");
+  if (alert === undefined || more.length) throw new Error("another form");
+  const head = before(alert, "info");
+  const [status, type] = [line(head, "status").toLowerCase(), line(head, "msgType").toLowerCase()];
+  if (NOT_REAL.includes(status) || type === "cancel") return undefined;
+  if (status !== "actual" || !["alert", "update"].includes(type)) throw new Error("another form");
   // The same in three languages, each with all the areas
-  const infos = Object.fromEntries([...parts(alert, "<info>", "</info>")].map((info) => [line(info, "language").slice(0, 2).toLowerCase(), info]));
-  const each = <T>(of: (info: string) => T) => Object.fromEntries(LANGUAGES.map((l) => [l, of(infos[l] ?? infos["en"] ?? infos["fi"]!)])) as Record<Language, T>;
-  const parameter = (info: string, name: string) => new RegExp(`<valueName>${name}</valueName>\\s*<value>([^<]*)</value>`).exec(info)?.[1];
-  const words = each((info) => {
-    // Before the areas, which are long
-    const start = info.slice(0, info.indexOf("<area>") >>> 0);
-    const impacts = tidy(decode(parameter(start, "typicalImpacts") ?? ""));
+  const infos: Record<string, { start: string; areas: string[] }> = {};
+  for (const info of inside(alert, "info")) {
+    const language = line(before(info, "area"), "language").slice(0, 2).toLowerCase();
+    // Neither of two may hide the other
+    if (infos[language]) throw new Error("another form");
+    // The fields come before the areas, which are long
+    infos[language] = { start: before(info, "area"), areas: inside(info, "area") };
+  }
+  const each = <T>(of: (info: (typeof infos)[string]) => T) => Object.fromEntries(LANGUAGES.map((l) => [l, of(infos[l] ?? infos["en"] ?? infos["fi"]!)])) as Record<Language, T>;
+  const parameter = (start: string, name: string, tag = "parameter") => inside(start, tag).filter((one) => line(one, "valueName").toLowerCase().startsWith(name)).map((one) => line(one, "value"));
+  const words = each(({ start }) => {
+    const impacts = [...new Set(parameter(start, "typicalimpacts"))].filter(Boolean).join(" ");
     return { headline: line(start, "headline"), text: [line(start, "description"), line(start, "instruction")].filter(Boolean).join(" "), ...(impacts && { impacts }) };
   });
-  const areas = each((info) => [...parts(info, "<area>", "</area>")]);
+  const areas = each((info) => info.areas);
   const names = Object.fromEntries(LANGUAGES.map((l) => [l, areas[l].map((area) => line(area, "areaDesc"))])) as Record<Language, string[]>;
-  const [first] = Object.values(infos) as [string];
-  const start = first.slice(0, first.indexOf("<area>") >>> 0);
-  if (!areas.fi.length || LANGUAGES.some((l) => areas[l].length !== areas.fi.length || !words[l].headline)) throw new Error("another form");
+  if (!areas.fi.length || LANGUAGES.some((l) => areas[l].length !== areas.fi.length || names[l].includes("") || !words[l].headline)) throw new Error("another form");
+  // What's the same in every language has to be so
+  const all = Object.values(infos).map(({ start }) => start);
+  const from = capTime(only(all.map((start) => line(start, "onset") || line(start, "effective") || line(head, "sent"))));
+  const to = capTime(only(all.map((start) => line(start, "expires"))));
+  if (to <= from) throw new Error("another form");
   return {
-    id: line(alert, "identifier"),
-    color: parameter(start, "color")?.toLowerCase() ?? "",
-    isAtSea: parameter(start, "profile:cap:https://alerts[^<]*")?.startsWith("sea") ?? false,
-    from: timeIn(line(start, "onset") || line(start, "effective") || line(alert, "sent")),
-    to: timeIn(line(start, "expires")),
+    color: only(all.flatMap((start) => parameter(start, "color"))).toLowerCase(),
+    isAtSea: all.some((start) => parameter(start, "profile:cap:https://alerts", "eventCode").some((code) => /^sea/i.test(code))),
+    from,
+    to,
     words,
     areas: areas.fi.map((area, i) => {
-      const code = /<valueName>(?:ISO 3166-2|FI-kuntanumero)<\/valueName>\s*<value>([^<]*)</.exec(area)?.[1];
-      const rings = [...parts(area, "<polygon>", "</polygon>")].map((p) => ringIn(p.slice("<polygon>".length)));
+      const code = only(inside(area, "geocode").filter((one) => /^(?:ISO 3166-2|FI-kuntanumero)$/i.test(line(one, "valueName"))).map((one) => line(one, "value").toUpperCase()));
+      const rings = inside(area, "polygon").map(ringIn);
       if (!rings.length) throw new Error("another form");
       return { names: { fi: names.fi[i]!, sv: names.sv[i]!, en: names.en[i]! }, ...(code && { code }), squares: squaresOf(rings) };
     }),
@@ -194,20 +228,24 @@ function readMessage(alert: string): Warning | undefined {
 }
 /** The long list: what could be read of it. A message that couldn't be is still in the short one, and is told from there. */
 export function readLong(xml: string): { made: number; ids: string[]; warnings: Warning[]; unread: Unplaced[] } {
-  if (!/<\/feed>\s*$/.test(xml)) throw new Error("another form");
+  const start = before(xml, "entry");
+  if (!/<\/feed>\s*$/i.test(xml) || !FMIS.test(texts(start, "title").join())) throw new Error("another form");
   const [warnings, unread, ids]: [Warning[], Unplaced[], string[]] = [[], [], []];
-  for (const entry of parts(xml, "<entry>", "</entry>")) {
-    const id = line(entry, "id");
+  for (const entry of inside(xml, "entry")) {
+    const head = before(entry, "content");
+    const id = line(head, "id");
     if (!id) throw new Error("another form");
     ids.push(id);
     try {
-      const warning = readMessage(between(entry, "<alert", "</alert>")!);
-      if (warning) warnings.push({ ...warning, id });
+      const warning = readMessage(entry);
+      if (warning) warnings.push({ id, ...warning });
     } catch {
-      unread.push({ id, headline: line(entry, "title"), text: tidy(decode(/<summary[^>]*>([^<]*)</.exec(entry)?.[1] ?? "")) });
+      // All of its words that can be had
+      const said = (tag: string): string => /<\/content>/i.test(entry) ? [...new Set(texts(entry.replace(/<content[^]*<\/content>/i, ""), tag))].join(" ") : "";
+      unread.push({ id, headline: said("title"), text: said("summary") });
     }
   }
-  return { made: timeIn(line(xml.slice(0, xml.indexOf("<entry>") >>> 0), "updated")), ids, warnings, unread };
+  return { made: timeIn(line(start, "updated")), ids, warnings, unread };
 }
 
 const MINUTE = 60_000;

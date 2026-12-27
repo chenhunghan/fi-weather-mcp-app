@@ -34,7 +34,7 @@ export interface Host {
   /** Its questions are places that people ask about. When one of them rests, no time is told: that would show when somebody else asked */
   places?: true;
 }
-/** FMI allows 20,000 requests a day and 600 in 5 minutes. All of these together ask for less than a tenth of the first */
+/** FMI allows 20,000 requests a day and 600 in 5 minutes. All of these together ask for less than a fifth of the first */
 const OPEN_DATA = "opendata.fmi.fi";
 export const HOSTS = {
   warnings: { id: "alerts.fmi.fi", name: "FMI's list of warnings", most: 40, lasts: 3 * HOUR },
@@ -42,6 +42,8 @@ export const HOSTS = {
   stations: { id: "stations.opendata.fmi.fi", name: "FMI's measurements", most: 20, lasts: 2 * DAY, server: OPEN_DATA, apart: true },
   // Another answer for each place. Whoever runs a public server can see which ones were asked about, so they don't stay for long
   forecast: { id: "forecast.opendata.fmi.fi", name: "FMI's forecast", most: 60, lasts: 12 * HOUR, server: OPEN_DATA, apart: true, places: true },
+  // The models beside it. Their trouble, or many places, must not take the forecast from anybody, so they have an hour and a queue of their own
+  models: { id: "models.opendata.fmi.fi", name: "FMI's models", most: 40, lasts: 12 * HOUR, server: OPEN_DATA, apart: true, places: true },
 } as const satisfies Record<string, Host>;
 /** On a computer, a reset waits for all of them */
 export const HOST_IDS = Object.values(HOSTS).map((h) => h.id);

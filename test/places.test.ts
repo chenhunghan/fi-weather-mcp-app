@@ -1,7 +1,8 @@
 /** Names of places, and which one of FMI's squares, stations and warnings belongs to them. */
 import { describe, expect, test } from "vitest";
 import { MUNICIPALITIES } from "../src/municipalities.ts";
-import { kmBetween, nearest, REGIONS, rounded, whereIs, wholeOf } from "../src/places.ts";
+import { isFinnishFormOf } from "../src/names.ts";
+import { isCountry, kmBetween, municipalityOf, nearest, plain, REGIONS, rounded, whereIs, wholeOf } from "../src/places.ts";
 
 describe("a municipality", () => {
   test("is found by its Finnish and its Swedish name, however it's written, and also with the country", () => {
@@ -20,6 +21,106 @@ describe("a municipality", () => {
       // By name it's itself, and no other
       expect(whereIs({ place: name }), name).toMatchObject({ codes: [number, expect.any(String)] });
     }
+  });
+});
+
+describe("a name with a Finnish ending", () => {
+  test("is the municipality's, and so are its official names", () => {
+    const forms: Record<string, string[]> = {
+      Tampere: ["Tampereella", "Tampereelle", "Tampereen", "Tampereelta", "Tampereen kaupunki"],
+      Helsinki: ["Helsingissä", "Helsingin", "Helsinkiin", "Helsingistä", "Helsingfors stad"],
+      Oulu: ["Oulussa", "Ouluun"],
+      Turku: ["Turussa", "Turkuun", "Turun"],
+      Espoo: ["Espoossa", "Espooseen"],
+      Vantaa: ["Vantaalla"],
+      Rovaniemi: ["Rovaniemellä"],
+      Lahti: ["Lahdessa", "Lahteen"],
+      Kotka: ["Kotkassa"],
+      Pori: ["Porissa"],
+      Rauma: ["Raumalla"],
+      Seinäjoki: ["Seinäjoella"],
+      Jyväskylä: ["Jyväskylässä"],
+      Kuopio: ["Kuopiossa"],
+      Lappeenranta: ["Lappeenrannassa", "Lappeenrantaan"],
+      Mikkeli: ["Mikkelissä"],
+      Vaasa: ["Vaasassa"],
+      Hanko: ["Hangossa"],
+      Parainen: ["Paraisilla"],
+      Kauniainen: ["Kauniaisissa", "Kauniaisten"],
+      Uusikaupunki: ["Uudessakaupungissa", "Uudenkaupungin"],
+      Kristiinankaupunki: ["Kristiinankaupungissa"],
+      Uusikaarlepyy: ["Uudessakaarlepyyssä"],
+      Alavus: ["Alavudella"],
+      Kannus: ["Kannuksessa"],
+      Varkaus: ["Varkaudessa"],
+      Virrat: ["Virroilla"],
+      Pihtipudas: ["Pihtiputaalla"],
+      Punkalaidun: ["Punkalaitumella"],
+      Nurmes: ["Nurmeksessa"],
+      Muhos: ["Muhoksella"],
+      Ii: ["Iissä", "Iin"],
+      Kemi: ["Kemissä"],
+      Kemijärvi: ["Kemijärvellä"],
+      Salla: ["Sallassa"],
+      Salo: ["Salossa"],
+      Vihti: ["Vihdissä"],
+      Lieto: ["Liedossa"],
+      Hailuoto: ["Hailuodossa"],
+      Pyhäntä: ["Pyhännällä"],
+      Vesanto: ["Vesannolla"],
+      Outokumpu: ["Outokummussa"],
+      Harjavalta: ["Harjavallassa"],
+      Leppävirta: ["Leppävirralla"],
+      Petäjävesi: ["Petäjävedellä"],
+      Orivesi: ["Orivedellä"],
+      Kokemäki: ["Kokemäellä"],
+      Liminka: ["Limingassa"],
+      Loppi: ["Lopella"],
+      Toholampi: ["Toholammilla"],
+      Kitee: ["Kiteellä"],
+      Raahe: ["Raahessa"],
+      Hankasalmi: ["Hankasalmella"],
+      Keuruu: ["Keuruulla"],
+      Ikaalinen: ["Ikaalisissa"],
+      Utsjoki: ["Utsjoella"],
+      Inari: ["Inarissa"],
+      Enontekiö: ["Enontekiöllä"],
+      Kuhmo: ["Kuhmossa"],
+      Savonlinna: ["Savonlinnassa"],
+      Juuka: ["Juuassa"],
+      Luhanka: ["Luhangassa"],
+      Puolanka: ["Puolangalla"],
+      Maarianhamina: ["Maarianhaminassa"],
+      Pedersöre: ["Pedersören kunta", "Pedersöre kommun"],
+      "Koski Tl": ["Koski"],
+      Akaa: ["Akaalla"],
+      Lempäälä: ["Lempäälässä"],
+      Ylöjärvi: ["Ylöjärvellä"],
+      "Mänttä-Vilppula": ["Mänttä-Vilppulassa"],
+      Porvoo: ["Porvoossa"],
+      Raasepori: ["Raaseporissa"],
+      Kirkkonummi: ["Kirkkonummella"],
+    };
+    for (const [name, all] of Object.entries(forms)) for (const form of all) expect(municipalityOf(form)?.[1], form).toBe(name);
+    for (const [form, name] of [["Lapissa", "Lapland"], ["Uudellamaalla", "Uusimaa"], ["Varsinais-Suomessa", "Southwest Finland"], ["Perämerellä", "Bay of Bothnia"], ["Suomenlahdella", "Gulf of Finland"]] as const) expect(wholeOf(form)?.name, form).toBe(name);
+  });
+  test("is nobody else's: no municipality's own name is taken for another one's, and none has the forms of two", () => {
+    const names = MUNICIPALITIES.map(([, fi]) => plain(fi));
+    for (const name of names) for (const end of ["", "ssa", "sta", "lla", "lta", "lle", "n"]) {
+      const asked = `${name}${end}`;
+      const fitting = names.filter((other) => other === asked || isFinnishFormOf(other, asked));
+      expect(fitting.length, `${asked}: ${fitting.join()}`).toBeLessThanOrEqual(1);
+    }
+  });
+  test("isn't taken for a municipality's when it isn't one", () => {
+    for (const name of ["Nuorgamissa", "Koskela", "Koskelassa", "Nuorgam", "Tampere-talo", "Oulunsalo", "Kuusen", "Tampereonssa"]) expect(municipalityOf(name), name).toBeUndefined();
+  });
+});
+
+describe("the whole country", () => {
+  test("has its names, and a village called something else isn't it", () => {
+    for (const name of ["Finland", "Suomi", "koko Suomi", "KOKO MAA", " all of Finland ", "hela Finland"]) expect(isCountry(name), name).toBe(true);
+    for (const name of ["Suomussalmi", "Keski-Suomi", "", null, undefined, "Suomenniemi"]) expect(isCountry(name)).toBe(false);
   });
 });
 

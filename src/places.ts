@@ -1,6 +1,8 @@
 /** Finland's municipalities, regions and seas by name, and how far things are from each other. */
-import { MUNICIPALITIES } from "./municipalities.ts";
+import { MUNICIPALITIES, type Municipality } from "./municipalities.ts";
+import { isFinnishFormOf } from "./names.ts";
 import { Tell } from "./tell.ts";
+import { or } from "./text.ts";
 
 export interface Point {
   latitude: number;
@@ -68,6 +70,24 @@ const SEAS: { names: Names; whole: Names; at: Point }[] = [
 export const plain = (name: string): string => name.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("fi");
 const isNamed = (names: string[], asked: string): boolean => names.some((name) => name !== "" && plain(name) === asked);
 
+/** The country itself, in the words that people use for all of it */
+const COUNTRY = new Set(["finland", "suomi", "suomessa", "koko suomi", "koko suomessa", "koko maa", "koko maassa", "all of finland", "whole finland", "the whole country", "whole country", "hela finland", "hela landet", "i hela landet", "i finland", "in finland"]);
+export const isCountry = (asked: string | null | undefined): boolean => COUNTRY.has(plain(asked ?? "").replace(/[.!?]+$/, ""));
+
+/** Names that people use and the table doesn't have, by the municipality's number */
+const ALSO: Record<string, string[]> = { "284": ["Koski", "Koski T.l.", "Koski Tl."] };
+/** By its own names, then without "the town of", and then with a Finnish ending. Two that fit are asked about */
+export function municipalityOf(asked: string): Municipality | undefined {
+  const exact = (name: string) => MUNICIPALITIES.find(([number, fi, sv]) => isNamed([fi, sv, ...(ALSO[number] ?? [])], name));
+  const name = plain(asked);
+  const short = name.replace(/ (?:kaupunki|kunta|stad|kommun|municipality)$|^(?:city|town|municipality) of /, "");
+  const found = exact(name) ?? exact(short);
+  if (found) return found;
+  const fitting = MUNICIPALITIES.filter(([, fi]) => isFinnishFormOf(plain(fi), short));
+  if (fitting.length > 1) throw new Tell(`Which one is meant: ${or(fitting.map(([, fi]) => fi))}? Give its name without an ending.`);
+  return fitting[0];
+}
+
 /** Where somebody asks about. Its point is never finer than a square */
 export interface Where extends Point {
   /** For the answer: "Tampere", or "the place you asked about" */
@@ -107,7 +127,7 @@ export function whereIs({ place, latitude, longitude }: Asked): Where | string |
     return { ...rounded(point), name: "the place you asked about" };
   }
   if (!name) return undefined;
-  const found = MUNICIPALITIES.find(([, fi, sv]) => isNamed([fi, sv], plain(name)));
+  const found = municipalityOf(name);
   if (found) {
     const [number, fi, , lat, lng, region] = found;
     return { ...rounded({ latitude: lat, longitude: lng }), name: fi, codes: [number, region] };
@@ -120,12 +140,13 @@ export function whereIs({ place, latitude, longitude }: Asked): Where | string |
 export function wholeOf(asked: string | null | undefined): Whole | undefined {
   const name = plain(asked ?? "");
   if (!name) return undefined;
-  const region = Object.entries(REGIONS).find(([, names]) => isNamed(names, name));
+  const isIt = (names: string[]): boolean => isNamed(names, name) || isFinnishFormOf(plain(names[0]!), name);
+  const region = Object.entries(REGIONS).find(([, names]) => isIt(names));
   if (region) {
     const inside = MUNICIPALITIES.filter((m) => m[5] === region[0]);
     return { name: region[1][2], codes: [region[0], ...inside.map(([number]) => number)], names: region[1], points: inside.map(([, , , latitude, longitude]) => ({ latitude, longitude })) };
   }
-  const seas = SEAS.filter(({ names, whole }) => isNamed([...names, ...whole], name));
+  const seas = SEAS.filter(({ names, whole }) => isIt(names) || isIt(whole));
   if (!seas.length) return undefined;
   return { name: seas.length > 1 ? seas[0]!.whole[2] : seas[0]!.names[2], codes: [], names: seas.flatMap(({ names }) => names), points: seas.map(({ at }) => at) };
 }

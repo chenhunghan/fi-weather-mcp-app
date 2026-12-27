@@ -3,8 +3,7 @@ import { type Forecast, Forecasts, NoPlace } from "./data/forecast.ts";
 import type { Gate } from "./data/gate.ts";
 import { Stations } from "./data/stations.ts";
 import { LANGUAGES, type Language, WarningList } from "./data/warnings.ts";
-import { MUNICIPALITIES } from "./municipalities.ts";
-import { type Asked, ONLY_FINLAND, plain, rounded, type Where, whereIs, wholeOf } from "./places.ts";
+import { type Asked, isCountry, municipalityOf, ONLY_FINLAND, plain, rounded, type Where, whereIs, wholeOf } from "./places.ts";
 import { isRead, type Tried, tried } from "./say.ts";
 import { Tell } from "./tell.ts";
 import { forecastTool } from "./tools/forecast.ts";
@@ -18,7 +17,7 @@ interface InWords {
 const languageOf = ({ language }: InWords): Language => LANGUAGES.find((l) => l === language) ?? "en";
 
 const codesOf = (municipality: string): string[] => {
-  const found = MUNICIPALITIES.find(([, fi, sv]) => [fi, sv].some((name) => name !== "" && plain(name) === plain(municipality)));
+  const found = municipalityOf(municipality);
   return found ? [found[0], found[5]] : [];
 };
 
@@ -44,6 +43,7 @@ export class Answers {
 
   /** Where a name or coordinates are. FMI's forecast for a point says which country and municipality it's in */
   private async locate(asked: Asked): Promise<Located> {
+    if (isCountry(asked.place)) throw new Tell("Finland is too large for one answer: name a municipality or a village, or give coordinates. Its warnings can be asked for as a whole.");
     const found = whereIs(asked);
     if (found === undefined) throw new Tell("Say where: a municipality or a village in Finland, or coordinates.");
     if (typeof found === "string") {
@@ -86,7 +86,9 @@ export class Answers {
     return usualTool(where, past, forecast, this.now());
   }
 
-  async warnings(asked: Asked & InWords): Promise<string> {
+  async warnings({ place, ...others }: Asked & InWords): Promise<string> {
+    // All of it is what's told without a place
+    const asked: Asked & InWords = isCountry(place) ? others : { ...others, place };
     const whole = wholeOf(asked.place);
     const isNear = [asked.latitude, asked.longitude].some((n) => typeof n === "number");
     if (whole && isNear) throw new Tell("Give a place or coordinates, not both.");

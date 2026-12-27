@@ -18,8 +18,8 @@ import { createServer } from "../server.ts";
  */
 export const MOST = { inMinute: 200, fromAll: 1_000 };
 
-/** Another answer for each place, with three requests for a new one. All day long these are 5,760, of the 20,000 that FMI allows, and it may count them by address, which Cloudflare shares among many */
-const FOR_ALL: ForAll = { [HOSTS.forecast.id]: 240 };
+/** Another answer for each place: a new one takes one request, or two for a village, and two for the models. All day long these are 7,200, of the 20,000 that FMI allows, and it may count them by address, which Cloudflare shares among many */
+const FOR_ALL: ForAll = { [HOSTS.forecast.id]: 180, [HOSTS.models.id]: 120 };
 /** One answer has all of the country, and the first who asks brings it for everybody */
 const ALIKE: Host[] = [HOSTS.warnings, HOSTS.stations];
 
@@ -28,8 +28,8 @@ export const SOURCES: { id: string; name: string; most: number; alike?: boolean 
 
 /** What the page says about what's kept, right after what's true of every public server */
 export const KEPT = {
-  en: "What the Finnish Meteorological Institute answers is kept for a while for whoever asks next. So the times of the notes can show which of the 64 groups something was looked up for, but not for whom. When you ask about a place, only the area of about 5 by 11 kilometres that it's in is looked up and kept. The name of a village is looked up and kept too, but that of a municipality isn't. These are deleted 12 hours after they were last looked up, or later if nobody asks for anything new. Others can find out that somebody asked about an area or a village lately, but never who. Whoever runs this server can see which ones were asked about.",
-  fi: "Ilmatieteen laitoksen vastaukset säilytetään jonkin aikaa seuraavaa kysyjää varten. Merkintöjen ajoista voi siis päätellä, minkä ryhmän kysymystä varten jotakin haettiin, mutta ei sitä, kuka kysyi. Kun kysyt jostakin paikasta, tietoja haetaan ja säilytetään vain noin 5 × 11 kilometrin alueen tarkkuudella. Myös kylän nimi haetaan ja säilytetään, mutta kunnan nimeä ei. Nämä poistetaan 12 tunnin kuluttua viimeisestä hausta tai myöhemmin, jos kukaan ei kysy mitään uutta. Muut voivat saada selville, että joku on hiljattain kysynyt jostakin alueesta tai kylästä, mutta eivät koskaan sitä, kuka kysyi. Palvelimen ylläpitäjä näkee, mistä niistä on kysytty.",
+  en: "What the Finnish Meteorological Institute answers is kept for a while for whoever asks next. So the times of the notes can show which of the 64 groups something was looked up for, but not for whom. When you ask about a place, only the area of about 5 by 11 kilometres that it's in is looked up and kept. The name of a village is looked up and kept too, but that of a municipality isn't. These are deleted 12 hours after they were last looked up, or later if nobody asks for anything new. Others can find out that somebody asked about an area or a village lately, but never who. Whoever runs this server can see which areas and villages were asked about.",
+  fi: "Ilmatieteen laitoksen vastaukset säilytetään jonkin aikaa seuraavaa kysyjää varten. Merkintöjen ajoista voi siis päätellä, minkä ryhmän kysymystä varten jotakin haettiin, mutta ei sitä, kuka kysyi. Kun kysyt jostakin paikasta, tietoja haetaan ja säilytetään vain noin 5 × 11 kilometrin alueen tarkkuudella. Myös kylän nimi haetaan ja säilytetään, mutta kunnan nimeä ei. Nämä poistetaan 12 tunnin kuluttua viimeisestä hausta tai myöhemmin, jos kukaan ei kysy mitään uutta. Muut voivat saada selville, että joku on hiljattain kysynyt jostakin alueesta tai kylästä, mutta eivät koskaan sitä, kuka kysyi. Palvelimen ylläpitäjä näkee, mistä alueista ja kylistä on kysytty.",
 };
 
 /** Makes a server for each request, with the same tools as a person's own */

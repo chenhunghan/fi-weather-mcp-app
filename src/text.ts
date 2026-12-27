@@ -23,5 +23,7 @@ export function cut(text: string, most: number): string {
 /** In quotes: somebody else's words. A quote inside can't end them. */
 export const own = (text: string, most = MOST_CHARACTERS): string => `“${cut(text.replace(/[“”]/g, "'"), most)}”`;
 
+/** "a, b or c" */
+export const or = (all: string[]): string => (all.length < 2 ? (all[0] ?? "") : `${all.slice(0, -1).join(", ")} or ${all.at(-1)}`);
 /** "a, b and c" */
 export const and = (all: string[]): string => (all.length < 2 ? (all[0] ?? "") : `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`);

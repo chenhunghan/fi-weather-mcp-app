@@ -75,6 +75,8 @@ function lastDays({ values, last }: Measured, n: number): { days: Day[]; numbers
   const known = values.filter((v): v is { day: Day; value: number } => v.value !== null && v.day >= from && v.day <= last);
   return { days: known.map(({ day }) => day), numbers: known.map(({ value }) => value), from };
 }
+/** With fewer than 5 of 7 days, a mean says little about the week, and as few of a month's little about that */
+const isEnough = (known: number, n: number): boolean => known * 7 >= n * 5;
 const sayKnown = (known: number, n: number): string => (known < n ? ` (${n - known} of these ${n} days not known)` : "");
 const sayStation = ({ one, km }: { one: { name: string }; km: number }): string => `${one.name}, ${km} km`;
 
@@ -82,17 +84,19 @@ function sayWarmth(found: Measured | undefined, today: Day): Line[] {
   if (!found) return [`The last days' temperatures: not known. No station within ${FAR_KM} km has told them.`];
   const say = (n: number): string => {
     const { days, numbers, from } = lastDays(found, n);
+    if (!isEnough(days.length, n)) return `${sayDays({ from, to: found.last }, today)}: only ${days.length} of these ${n} days known, too few to compare: ${n === WEEK ? days.map((day, i) => `${sayDay(day, today)} ${exact(numbers[i]!)} °C`).join(", ") : `their mean is ${exact(mean(numbers))} °C`}`;
     const was = mean(numbers);
     const base = found.usual && usualMean(found.usual.one.mean!, days);
     return `${sayDays({ from, to: found.last }, today)}: mean ${exact(was)} °C${sayKnown(days.length, n)}${base === undefined ? "" : `, usually ${exact(base)}: ${compared(was - base)}`}`;
   };
   const [low, high] = (["tmin", "tmax"] as const).map((what) => {
     const all = found.one.days[what].flatMap((value, i) => (value === null || addDays(found.one.from, i) > today ? [] : [{ value, day: addDays(found.one.from, i) }]));
-    return all.sort((a, b) => (what === "tmin" ? a.value - b.value : b.value - a.value))[0];
+    const [first] = all.sort((a, b) => (what === "tmin" ? a.value - b.value : b.value - a.value));
+    return first && { ...first, known: Math.min(all.length, MONTH) };
   });
   return [
     `Measured (${sayStation(found)}). ${say(WEEK)}. ${say(MONTH)}.`,
-    low && high && `In those ${MONTH} days: lowest ${exact(low.value)} °C on ${sayDay(low.day, today)}, highest ${exact(high.value)} on ${sayDay(high.day, today)}.`,
+    low && high && `In those ${MONTH} days${sayKnown(Math.min(low.known, high.known), MONTH)}: lowest ${exact(low.value)} °C on ${sayDay(low.day, today)}, highest ${exact(high.value)} on ${sayDay(high.day, today)}.`,
   ];
 }
 
@@ -102,7 +106,7 @@ function sayRain(past: Past[], where: Where, today: Day): Line {
   const { days, numbers, from } = lastDays(found, MONTH);
   // -1 is "none at all"
   const sum = numbers.reduce((n, value) => n + Math.max(0, value), 0);
-  const { usual } = found;
+  const usual = isEnough(days.length, MONTH) ? found.usual : undefined;
   return `Rain and melted snow, ${sayDays({ from, to: found.last }, today)}: ${millimetres(sum)}${sayKnown(days.length, MONTH)}${usual ? `, usually ${round(usualRain(usual.one.rain!, days))}${days.length < MONTH ? " on the others" : ""}` : ""} (${sayStation(found)}${usual && usual.one.id !== found.one.id ? `; usual at ${sayStation(usual)}` : ""}).`;
 }
 
@@ -144,7 +148,7 @@ export function usualTool(where: Where, past: Tried<Past[]>, forecast: Tried<For
   const base = usual && days.length ? usualMean(usual.one.mean!, days.map(({ day }) => day)) : undefined;
   const span = days.length ? sayDays({ from: days[0]!.day, to: days.at(-1)!.day }, today) : "";
   const week = last && usual ? lastDays(last, WEEK) : undefined;
-  const verdict = week?.days.length ? mean(week.numbers) - usualMean(usual!.one.mean!, week.days) : undefined;
+  const verdict = week && isEnough(week.days.length, WEEK) ? mean(week.numbers) - usualMean(usual!.one.mean!, week.days) : undefined;
   const verdicts = [verdict !== undefined && `the last week was ${compared(verdict)}`, isKnown(ahead) && base !== undefined && `the coming days look ${compared(ahead - base)}`].filter(Boolean).join(", and ");
   return whole(
     verdicts ? `${where.name[0]!.toUpperCase()}${where.name.slice(1)}: ${verdicts}.` : `${where.name[0]!.toUpperCase()}${where.name.slice(1)}: what's here can't be compared with what's usual.`,

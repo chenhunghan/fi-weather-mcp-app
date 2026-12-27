@@ -16,6 +16,7 @@ const JANUARY = "2027-01-11T08:00:00+02:00";
 const spot = (i: number) => ({ latitude: 61 + Math.floor(i / 50) / 10, longitude: 23 + (i % 50) / 10 });
 const QUESTIONS: [string, Record<string, unknown>][] = [["forecast", { place: "Oulu" }], ["forecast", { place: "Oulu", day: "tomorrow" }], ["forecast", spot(7)], ["forecast", { place: "Nuorgam" }], ["forecast", { place: "Paris" }], ["usual", { place: "Tampere" }], ["usual", spot(7)], ["warnings", {}], ["warnings", { place: "Lapland" }]];
 const FORECAST = HOSTS.forecast.id;
+const MODELS = HOSTS.models.id;
 
 /** The public server's parts, with a clock that runs as fast as it can */
 const parts = (takes: (host: string) => number | undefined = () => 0) => {
@@ -26,7 +27,7 @@ const parts = (takes: (host: string) => number | undefined = () => 0) => {
     return gate;
   });
   const heard = (what: RegExp) => at.hosts.asked.filter((name) => what.test(name)).length;
-  return { ...at, ask: (caller: string, name: string, args: object) => askingFor(caller, () => at.ask(name, args)), heard, forecasts: () => heard(/^(place|edited|meps|ecmwf) /), written: () => database.all("SELECT name FROM kept").map(({ name }) => String(name)) };
+  return { ...at, ask: (caller: string, name: string, args: object) => askingFor(caller, () => at.ask(name, args)), heard, written: () => database.all("SELECT name FROM kept").map(({ name }) => String(name)) };
 };
 /** Each in another of the 64 groups */
 const CALLERS = Array.from({ length: 250 }, (_, i) => `198.51.100.${i}`).filter((a, i, all) => all.findIndex((b) => groupOf(b) === groupOf(a)) === i);
@@ -56,50 +57,53 @@ test("one caller with many places leaves a part of the forecasts for the others,
   const source = SOURCES.find(({ id }) => id === FORECAST)!;
   let greedy = await at.assistant("192.0.2.1");
   const said: string[] = [];
-  // Three requests for each place
-  for (let i = 0; i <= source.most / 2 / 3; i++) said.push(await call(greedy, "forecast", spot(i)));
+  // One request for each place, and two for the models
+  for (let i = 0; i <= source.most / 2; i++) said.push(await call(greedy, "forecast", spot(i)));
   for (const text of said.slice(0, -1)) expect(text).toContain("FMI's forecast, read at most an hour ago:");
-  const no = /\nNO FORECAST for the place you asked about\. FMI's forecast is asked at most 240 times an hour\. Your assistant's internet address, and addresses counted together with yours, have used their share, and the rest is for others\. Ask again after \d\d:\d\d\./;
+  const no = /\nNO FORECAST for the place you asked about\. FMI's forecast is asked at most 180 times an hour\. Your assistant's internet address, and addresses counted together with yours, have used their share, and the rest is for others\. Ask again after \d\d:\d\d\./;
   expect(said.at(-1)).toMatch(no);
   expect(said.at(-1)).toMatch(/^No FMI warning for /);
-  const asked = () => at.hosts.asked.filter((name) => /^(edited|meps|ecmwf) /.test(name)).length;
-  expect(asked()).toBe(120);
+  const asked = () => [/^edited /, /^(?:meps|ecmwf) /].map((what) => at.hosts.asked.filter((name) => what.test(name)).length);
+  expect(asked()).toEqual([90, 60]);
+  // The models' share is smaller, and without it only the comparison is missing
+  expect(said[29]).toMatch(/\nThe models show about the same: /);
+  expect(said[30]).toMatch(/\nTomorrow, [^]+Not compared: FMI's model MEPS couldn't be read; the European ECMWF couldn't be read\./);
 
   await at.evict();
   greedy = await at.assistant("192.0.2.1");
-  expect(await call(greedy, "forecast", spot(60))).toMatch(no);
+  expect(await call(greedy, "forecast", spot(160))).toMatch(no);
   const other = await at.assistant("198.51.100.7");
-  expect(await call(other, "forecast", spot(60))).toContain("FMI's forecast, read at most an hour ago:");
+  expect(await call(other, "forecast", spot(160))).toContain("FMI's forecast, read at most an hour ago:");
   // Then it's there for everyone, also for who's in the same square
-  expect(await call(greedy, "forecast", spot(60))).toContain("FMI's forecast, read at most an hour ago:");
-  const { latitude, longitude } = spot(60);
+  expect(await call(greedy, "forecast", spot(160))).toContain("FMI's forecast, read at most an hour ago:");
+  const { latitude, longitude } = spot(160);
   expect(await call(greedy, "forecast", { latitude: latitude + 0.04, longitude: longitude - 0.04 })).toContain("FMI's forecast, read at most an hour ago:");
-  expect(asked()).toBe(123);
+  expect(asked()).toEqual([91, 62]);
   expect(at.hosts.asked.filter((name) => name === "warnings short")).toHaveLength(1);
 });
 
 test("the texts say the numbers that hold", () => {
   const gate = { forAll: undefined } as unknown as Gate;
   serverOver(gate);
-  const most = gate.forAll![FORECAST]!;
+  const [most, models] = [gate.forAll![FORECAST]!, gate.forAll![MODELS]!];
   const [security, sources, own] = ["SECURITY.md", "docs/sources.md", "src/public/own.ts"].map((path) => readFileSync(path, "utf8")) as [string, string, string];
-  expect(security).toContain(`at most ${most} times an hour. The other limits are the same.`);
-  expect(security).toContain(`In an hour it asks at most ${HOSTS.warnings.most} times for warnings, ${HOSTS.stations.most} times for measurements and ${HOSTS.forecast.most} times for forecasts`);
+  expect(security).toContain(`at most ${most} times an hour, and ${models} times for the models. The other limits are the same.`);
+  expect(security).toContain(`In an hour it asks at most ${HOSTS.warnings.most} times for warnings, ${HOSTS.stations.most} times for measurements, ${HOSTS.forecast.most} times for forecasts and ${HOSTS.models.most} times for the models`);
   expect(security).toContain(`One address gets ${MOST.inMinute} requests a minute. All together get ${MOST.fromAll.toLocaleString("en")} an hour`);
   const alike = HOSTS.warnings.most + HOSTS.stations.most;
-  for (const [who, hour] of [["A person's own server", alike + HOSTS.forecast.most], ["The public server", alike + most]] as const) {
+  for (const [who, hour] of [["A person's own server", alike + HOSTS.forecast.most + HOSTS.models.most], ["The public server", alike + most + models]] as const) {
     expect(sources).toContain(`| ${who}, at most | ${hour} | ${(24 * hour).toLocaleString("en")} |`);
     // FMI allows 20,000 a day and 600 in 5 minutes
     expect(24 * hour).toBeLessThan(20_000 / 2);
-    expect(hour).toBeLessThanOrEqual(300);
+    expect(hour).toBeLessThanOrEqual(400);
   }
-  expect(own).toContain(`these are ${(24 * most).toLocaleString("en")}, of the 20,000 that FMI allows`);
+  expect(own).toContain(`these are ${(24 * (most + models)).toLocaleString("en")}, of the 20,000 that FMI allows`);
   // So long an area can be seen by whoever runs the server
   expect(HOSTS.forecast.lasts).toBe(12 * HOUR);
   for (const [text, said] of [[KEPT.en, "deleted 12 hours after they were last looked up"], [KEPT.fi, "poistetaan 12 tunnin kuluttua viimeisestä hausta"], [security, "and a village's place under its name, for 12 hours"]] as const) expect(text).toContain(said);
   expect([about.limits.en, about.limits.fi]).toEqual([
-    expect.stringContaining(`Forecasts are read at most ${most} times an hour`),
-    expect.stringContaining(`Ennusteita haetaan enintään ${most} kertaa tunnissa`),
+    expect.stringContaining(`Forecasts are read at most ${most} times an hour, and the models that they're compared with ${models} times`),
+    expect.stringContaining(`Ennusteita haetaan enintään ${most} kertaa tunnissa ja vertailumalleja ${models} kertaa`),
   ]);
   for (const text of [about.limits.en, about.limits.fi]) expect(text).toContain(String(MOST.inMinute));
 });
@@ -121,7 +125,7 @@ describe("the sources' hours", () => {
     expect([warnings, stations]).toEqual([24, 7]);
     expect(warnings).toBeLessThan(HOSTS.warnings.most);
     expect(stations).toBeLessThan(HOSTS.stations.most);
-    for (const { id, alike } of SOURCES) expect([id, alike]).toEqual([id, id !== FORECAST]);
+    for (const { id, alike } of SOURCES) expect([id, alike]).toEqual([id, ![FORECAST, MODELS].includes(id as never)]);
   });
 
   test("nothing is written down of who made it ask these, and of a forecast it is, as SECURITY.md says", async () => {
@@ -131,21 +135,21 @@ describe("the sources' hours", () => {
     expect(written().filter((row) => / by /.test(row))).toEqual([]);
     await all([ask(CALLERS[0]!, "forecast", { place: "Vaasa" })]);
     expect(written()).toContain(`times asked ${HOSTS.stations.id}`);
-    expect(written().filter((row) => / by /.test(row))).toEqual([`times asked ${FORECAST} by ${groupOf(CALLERS[0]!)}`]);
+    expect(written().filter((row) => / by /.test(row))).toEqual([`times asked ${FORECAST} by ${groupOf(CALLERS[0]!)}`, `times asked ${MODELS} by ${groupOf(CALLERS[0]!)}`]);
     const security = readFileSync("SECURITY.md", "utf8");
-    expect(security).toContain("made it ask for a forecast,**");
+    expect(security).toContain("made it ask for a forecast or a model,**");
     expect(security).toContain("For warnings and measurements nothing is written down");
   });
 
-  test("forecasts are read for more places than by one person, and 240 an hour at most, whoever asks", async () => {
-    const { ask, all, forecasts } = parts();
+  test("forecasts are read for more places than by one person, and 180 an hour at most, whoever asks, and 120 of the models", async () => {
+    const { ask, all, heard } = parts();
     let i = 0;
-    for (const caller of CALLERS.slice(0, 9)) for (let n = 0; n < 45; n++) await all([ask(caller, "forecast", spot(i++))]);
-    expect(forecasts()).toBe(240);
+    for (const caller of CALLERS.slice(0, 9)) for (let n = 0; n < 60; n++) await all([ask(caller, "forecast", spot(i++))]);
+    expect([heard(/^(?:place|edited) /), heard(/^(?:meps|ecmwf) /)]).toEqual([180, 120]);
     // A person's own server asks as before
-    expect(HOSTS.forecast.most).toBe(60);
+    expect([HOSTS.forecast.most, HOSTS.models.most]).toEqual([60, 40]);
     const { text } = (await all([ask("a new one", "forecast", spot(999))]))[0]!;
-    expect(text).toContain("FMI's forecast has been asked 240 times in the last hour, the most this server does.");
+    expect(text).toContain("FMI's forecast has been asked 180 times in the last hour, the most this server does.");
     expect(text).toMatch(/^No FMI warning for /);
   });
 });

@@ -1,8 +1,8 @@
-/** Forecasts for one place: the one that FMI's meteorologists edit, which is told, and two models that show how sure it is. What was seen: docs/sources.md. */
+/** Forecasts for one place: the one that FMI's meteorologists edit, which is told, and two models that it is compared with. What was seen: docs/sources.md. */
 import { plain, type Point, rounded } from "../places.ts";
 import { Tell } from "../tell.ts";
 import { between, readRows, readSpot, type Spot, type Values } from "./coverage.ts";
-import { type Gate, HOSTS, HOUR, type Read, utf8, Without } from "./gate.ts";
+import { type Gate, type Host, HOSTS, HOUR, type Read, utf8, Without } from "./gate.ts";
 
 const FMI = "https://opendata.fmi.fi/wfs";
 const EDITED = "fmi::forecast::edited::weather::scandinavia::point::multipointcoverage";
@@ -27,6 +27,11 @@ export type Model = keyof typeof MODELS;
 export const MODEL_NAMES = MODELS;
 const FEW = ["Temperature", "Precipitation1h"] as const;
 export type Few = { at: number } & Values<(typeof FEW)[number]>;
+export interface ModelRun {
+  /** When FMI had it */
+  made: number;
+  hours: Few[];
+}
 
 /** "2026-12-27T17:00:00Z": the hour that has begun */
 const hourOf = (at: number): string => new Date(Math.floor(at / HOUR) * HOUR).toISOString().replace(".000", "");
@@ -40,11 +45,13 @@ function hoursIn<K extends string>(xml: string, fields: readonly (K | "Temperatu
   if (!some.length) throw new Without();
   return some.map(({ at, values }) => ({ at, ...values }));
 }
-export function readForecast(xml: string): Forecast {
+function madeAt(xml: string): number {
   const made = Date.parse(between(between(xml, "<om:resultTime>", "</om:resultTime>") ?? "", "<gml:timePosition>", "</gml:timePosition>")?.trim() ?? "");
   if (Number.isNaN(made)) throw new Error("another form");
-  return { spot: readSpot(xml), made, hours: hoursIn(xml, FIELDS) };
+  return made;
 }
+export const readForecast = (xml: string): Forecast => ({ spot: readSpot(xml), made: madeAt(xml), hours: hoursIn(xml, FIELDS) });
+export const readModel = (xml: string): ModelRun => ({ made: madeAt(xml), hours: hoursIn(xml, FEW) });
 
 /** FMI answered, and has no such place in the area of its forecast */
 export class NoPlace extends Tell {}
@@ -70,23 +77,23 @@ export class Forecasts {
         throw new Error("another form");
       }, { no: 400 });
       // Not kept: it's only what somebody has typed
-      if (!spot) throw new NoPlace(`FMI knows no place in Finland with that name. Try the municipality, a village near it, or coordinates.`);
+      if (!spot) throw new NoPlace(`FMI knows no place in Finland with that name. Give it without an ending ("Nuorgam", not "Nuorgamissa"), or try the municipality, a village near it, or coordinates.`);
       return spot;
     });
     return found.value;
   }
 
-  private read<T>(what: string, query: string, where: Point, fields: readonly string[], hours: number, understand: (xml: string) => T): Promise<Read<T>> {
+  private read<T>(host: Host, what: string, query: string, where: Point, fields: readonly string[], hours: number, understand: (xml: string) => T): Promise<Read<T>> {
     const { gate } = this;
     // Never finer than this, neither sent nor kept
     const point = rounded(where);
-    return gate.read(HOSTS.forecast, gate.named(what, `${point.latitude} ${point.longitude}`), hours * HOUR, () => {
+    return gate.read(host, gate.named(what, `${point.latitude} ${point.longitude}`), hours * HOUR, () => {
       const now = gate.now();
       // FMI's answers may be kept for six hours on the way, by their own headers. With the hour in it, the address is another one each hour
-      return gate.ask(HOSTS.forecast, urlOf(query, at(point), fields, now, now + DAYS * DAY), (body) => understand(utf8(body)), { of: `${what} ${point.latitude} ${point.longitude}` });
+      return gate.ask(host, urlOf(query, at(point), fields, now, now + DAYS * DAY), (body) => understand(utf8(body)), { of: `${what} ${point.latitude} ${point.longitude}` });
     });
   }
 
-  edited = (where: Point): Promise<Read<Forecast>> => this.read("edited", EDITED, where, FIELDS, 1, readForecast);
-  model = (which: Model, where: Point): Promise<Read<Few[]>> => this.read(which, MODELS[which].query, where, FEW, 6, (xml) => hoursIn(xml, FEW));
+  edited = (where: Point): Promise<Read<Forecast>> => this.read(HOSTS.forecast, "edited", EDITED, where, FIELDS, 1, readForecast);
+  model = (which: Model, where: Point): Promise<Read<ModelRun>> => this.read(HOSTS.models, which, MODELS[which].query, where, FEW, 6, readModel);
 }
